@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { RefreshControl, SectionList, StyleSheet, View, TouchableOpacity, Text } from 'react-native';
+import { RefreshControl, SectionList, StyleSheet, View, TouchableOpacity, Text, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,7 +8,8 @@ import { useDashboard, useCompleteTask } from '@/features/tasks/hooks/useTasks';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useSessionUIStore } from '@/store/useSessionUIStore';
 import { useTheme } from '@/store/ThemeContext';
-import { spacing } from '@/constants/theme';
+import { useMotionTracker } from '@/hooks/useMotionTracker';
+import { radius, spacing } from '@/constants/theme';
 import { CText } from '@/components/primitives/CText';
 import { Surface } from '@/components/primitives/Surface';
 import { TaskCard } from '@/components/TaskCard';
@@ -16,6 +17,7 @@ import { StaticProgressRing } from '@/components/StaticProgressRing';
 import { StaticXPBar } from '@/components/StaticXPBar';
 import { SimpleToast } from '@/components/SimpleToast';
 import type { Task } from '@/features/tasks/types';
+import { ROUTINE_BUNDLES, getRoutineBundle } from '@/features/tasks/routines';
 
 function greeting() {
   const h = new Date().getHours();
@@ -43,7 +45,8 @@ export function TodayScreen() {
   const isSkippedToday = useSessionUIStore((s) => s.isSkippedToday);
 
   const [refreshing, setRefreshing] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const [morningWalkPrompt, setMorningWalkPrompt] = useState(false);
 
   const streak = data?.streak ?? 0;
   const level = data?.level ?? 1;
@@ -53,9 +56,20 @@ export function TodayScreen() {
   const rawTasks = data?.tasks ?? [];
   const tasks = useMemo(() => rawTasks.filter((t) => !isSkippedToday(t.id)), [rawTasks, isSkippedToday]);
 
+  // Run Pedometer only when at least one step-type task exists (saves battery)
+  const hasStepsTasks = useMemo(() => tasks.some((t) => t.sensor_type === 'steps'), [tasks]);
+  const { steps: liveSteps } = useMotionTracker(hasStepsTasks);
+
   const completedToday = data?.total_completions ?? 0;
+  const consistency = Math.round(data?.consistency_index ?? 0);
+  const stepTasks = useMemo(() => tasks.filter((t) => t.sensor_type === 'steps'), [tasks]);
+  const streakProtectTask = stepTasks.find((task) => liveSteps >= (task.sensor_config?.streakProtectThreshold ?? 8000));
+  const shouldShowStreakProtect = !!streakProtectTask && streak > 0 && completedToday === 0 && new Date().getHours() >= 17;
   const denom = Math.max(1, completedToday + tasks.length);
   const dayProgress = tasks.length === 0 && rawTasks.length === 0 ? (completedToday > 0 ? 1 : 0) : Math.min(1, completedToday / denom);
+  const nextTask = tasks[0];
+  const comebackBundle = getRoutineBundle('comeback-reset');
+  const shouldShowRecovery = completedToday === 0 && (consistency < 60 || tasks.length >= 3 || streak > 0);
 
   const sections = useMemo(() => {
     const map = new Map<string, Task[]>();
@@ -80,6 +94,9 @@ export function TodayScreen() {
       { taskId },
       {
         onSuccess: (res) => {
+          if (task?.sensor_type === 'steps' && new Date().getHours() < (task.sensor_config?.earlyWindowHour ?? 10)) {
+            setMorningWalkPrompt(true);
+          }
           setToast({ message: `+${res?.xp_gained || xp} XP earned!`, type: 'success' });
         },
         onError: () => {
@@ -184,13 +201,114 @@ export function TodayScreen() {
                 style={[s.actionBtn, { backgroundColor: colors.bg1, borderColor: colors.strokeSubtle }]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                  nav.navigate('Profile');
+                  nav.navigate('FocusMode');
                 }}
               >
-                <Ionicons name="person" size={20} color={colors.primary} />
-                <CText variant="caption" tone="primary">Profile</CText>
+                <Ionicons name="timer" size={20} color={colors.primary} />
+                <CText variant="caption" tone="primary">Focus</CText>
               </TouchableOpacity>
             </View>
+
+            <Surface layer="bg1" rounded="xl" border style={s.captureCard}>
+              <View style={s.captureHeader}>
+                <View>
+                  <CText variant="sectionLabel" tone="muted">Quick capture</CText>
+                  <CText variant="caption" tone="sub">Start from a proven lane instead of a blank form.</CText>
+                </View>
+                <TouchableOpacity onPress={() => nav.navigate('Create')}>
+                  <CText variant="micro" tone="primary">Open builder</CText>
+                </TouchableOpacity>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing[2], paddingTop: spacing[2] }}>
+                {ROUTINE_BUNDLES.slice(0, 4).map((bundle) => (
+                  <TouchableOpacity
+                    key={bundle.id}
+                    style={[s.captureChip, { backgroundColor: colors.bg2, borderColor: colors.strokeSubtle }]}
+                    onPress={() => nav.navigate('Create', { bundleId: bundle.id })}
+                  >
+                    <Ionicons name={bundle.icon as any} size={15} color={bundle.accent} />
+                    <View>
+                      <CText variant="micro" tone="sub">{bundle.label}</CText>
+                      <CText variant="micro" tone="muted">{bundle.tasks.length} tasks</CText>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </Surface>
+
+            <Surface layer="bg1" rounded="xl" border style={s.pulseCard}>
+              <View style={s.pulseHeader}>
+                <View>
+                  <CText variant="sectionLabel" tone="muted">Momentum pulse</CText>
+                  <CText variant="caption" tone="sub">A quick glance at what matters next.</CText>
+                </View>
+                <View style={[s.pulseBadge, { backgroundColor: colors.primaryWash }]}>
+                  <CText variant="micro" tone="primary">CI {consistency}</CText>
+                </View>
+              </View>
+              <View style={s.pulseStats}>
+                <View style={[s.pulseTile, { backgroundColor: colors.bg2, borderColor: colors.strokeSubtle }]}> 
+                  <CText variant="micro" tone="muted">Open</CText>
+                  <CText variant="title" style={{ marginTop: spacing[1] }}>{tasks.length}</CText>
+                </View>
+                <View style={[s.pulseTile, { backgroundColor: colors.bg2, borderColor: colors.strokeSubtle }]}> 
+                  <CText variant="micro" tone="muted">Longest</CText>
+                  <CText variant="title" style={{ marginTop: spacing[1] }}>{data?.longest_streak ?? 0}</CText>
+                </View>
+                <View style={[s.pulseTile, { backgroundColor: colors.bg2, borderColor: colors.strokeSubtle }]}> 
+                  <CText variant="micro" tone="muted">Done</CText>
+                  <CText variant="title" style={{ marginTop: spacing[1] }}>{completedToday}</CText>
+                </View>
+              </View>
+              {nextTask ? (
+                <TouchableOpacity style={[s.nextUpCard, { backgroundColor: colors.primaryWash }]} onPress={() => nav.navigate('FocusMode')}>
+                  <View style={{ flex: 1 }}>
+                    <CText variant="micro" tone="primary">Next up</CText>
+                    <CText variant="body" style={{ marginTop: spacing[1] }}>{nextTask.title}</CText>
+                    <CText variant="micro" tone="sub" style={{ marginTop: spacing[1] }}>
+                      {nextTask.estimated_minutes ?? 15} min focus sprint
+                    </CText>
+                  </View>
+                  <Ionicons name="arrow-forward-circle-outline" size={24} color={colors.primary} />
+                </TouchableOpacity>
+              ) : null}
+            </Surface>
+
+            {shouldShowRecovery && comebackBundle ? (
+              <Surface layer="bg1" rounded="xl" border style={s.recoveryCard}>
+                <View style={s.promptHeader}>
+                  <Ionicons name="refresh-outline" size={18} color={colors.error} />
+                  <CText variant="sectionLabel" tone="muted">Comeback mode</CText>
+                </View>
+                <CText variant="body" style={{ marginTop: spacing[2] }}>
+                  If today feels slippery, don\'t chase perfect. Run a 3-step comeback bundle and get back under control.
+                </CText>
+                <TouchableOpacity style={[s.promptAction, { backgroundColor: colors.error + '18' }]} onPress={() => nav.navigate('Create', { bundleId: comebackBundle.id })}>
+                  <Ionicons name="rocket-outline" size={16} color={colors.error} />
+                  <CText variant="caption" style={{ color: colors.error }}>Launch comeback reset</CText>
+                </TouchableOpacity>
+              </Surface>
+            ) : null}
+
+            <View style={{ gap: spacing[1] }}>
+              <CText variant="sectionLabel" tone="muted">Routine bundles</CText>
+              <CText variant="caption" tone="sub">Use one-tap systems when you want direction fast.</CText>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing[3] }}>
+              {ROUTINE_BUNDLES.map((bundle) => (
+                <TouchableOpacity key={bundle.id} onPress={() => nav.navigate('Create', { bundleId: bundle.id })}>
+                  <Surface layer="bg1" rounded="xl" border style={s.bundleSurface}>
+                    <LinearGradient colors={[`${bundle.accent}20`, 'transparent']} style={StyleSheet.absoluteFill} />
+                    <View style={[s.bundleIcon, { backgroundColor: `${bundle.accent}18` }]}>
+                      <Ionicons name={bundle.icon as any} size={18} color={bundle.accent} />
+                    </View>
+                    <CText variant="body" style={{ marginTop: spacing[2] }}>{bundle.label}</CText>
+                    <CText variant="caption" tone="sub" numberOfLines={2} style={{ marginTop: spacing[1] }}>{bundle.subtitle}</CText>
+                    <CText variant="micro" tone="muted" style={{ marginTop: spacing[2] }}>{bundle.tasks.length} linked missions</CText>
+                  </Surface>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
 
             {/* AI Insights */}
             {data?.insights && data.insights.length > 0 && (
@@ -202,17 +320,60 @@ export function TodayScreen() {
                 <CText variant="body" style={{ marginTop: spacing[2] }}>
                   {data.insights[0].message}
                 </CText>
-                {data.insights[0].action_label && (
+              </Surface>
+            )}
+
+            {shouldShowStreakProtect && streakProtectTask && (
+              <Surface layer="bg1" rounded="xl" border style={s.promptCard}>
+                <View style={s.promptHeader}>
+                  <Ionicons name="shield-checkmark-outline" size={18} color={colors.warning} />
+                  <CText variant="sectionLabel" tone="muted">Streak protection</CText>
+                </View>
+                <CText variant="body" style={{ marginTop: spacing[2] }}>
+                  You've already walked {liveSteps.toLocaleString()} steps. Your walk counts — mark it done?
+                </CText>
+                <TouchableOpacity style={[s.promptAction, { backgroundColor: colors.warning + '22' }]} onPress={() => handleComplete(streakProtectTask.id)}>
+                  <Ionicons name="checkmark-circle-outline" size={16} color={colors.warning} />
+                  <CText variant="caption" style={{ color: colors.warning }}>Use walk for today's streak</CText>
+                </TouchableOpacity>
+              </Surface>
+            )}
+
+            {morningWalkPrompt && (
+              <Surface layer="bg1" rounded="xl" border style={s.promptCard}>
+                <View style={s.promptHeader}>
+                  <Ionicons name="sunny-outline" size={18} color={colors.primary} />
+                  <CText variant="sectionLabel" tone="muted">Auto-suggestion</CText>
+                </View>
+                <CText variant="body" style={{ marginTop: spacing[2] }}>
+                  Early win. Want to lock in a repeatable morning walk template?
+                </CText>
+                <View style={s.promptActionsRow}>
                   <TouchableOpacity
-                    style={[s.insightAction, { backgroundColor: colors.primaryWash }]}
+                    style={[s.promptAction, { backgroundColor: colors.primaryWash }]}
                     onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                      setMorningWalkPrompt(false);
+                      nav.navigate('Create', {
+                        template: {
+                          title: 'Morning walk reset',
+                          description: 'A quick outdoor walk before the day gets noisy.',
+                          difficulty: 2,
+                          estimated_minutes: 25,
+                          schedule_type: 'daily',
+                          sensor_type: 'steps',
+                          target: 4000,
+                        },
+                      });
                     }}
                   >
-                    <CText variant="caption" tone="primary">{data.insights[0].action_label}</CText>
-                    <Ionicons name="arrow-forward" size={14} color={colors.primary} />
+                    <Ionicons name="add-circle-outline" size={16} color={colors.primary} />
+                    <CText variant="caption" tone="primary">Add morning walk</CText>
                   </TouchableOpacity>
-                )}
+                  <TouchableOpacity style={[s.promptAction, { backgroundColor: colors.bg2 }]} onPress={() => setMorningWalkPrompt(false)}>
+                    <Ionicons name="close-outline" size={16} color={colors.textSub} />
+                    <CText variant="caption" tone="sub">Dismiss</CText>
+                  </TouchableOpacity>
+                </View>
               </Surface>
             )}
 
@@ -234,6 +395,7 @@ export function TodayScreen() {
             disabled={isPending && variables?.taskId === item.id}
             onComplete={handleComplete}
             onSkip={handleSkip}
+            liveSteps={liveSteps}
           />
         )}
         ListEmptyComponent={
@@ -269,9 +431,25 @@ const s = StyleSheet.create({
   ringCenter: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   quickActions: { flexDirection: 'row', gap: spacing[3] },
   actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[2], paddingVertical: spacing[3], borderRadius: 12, borderWidth: 1 },
+  captureCard: { padding: spacing[4], gap: spacing[2] },
+  captureHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing[3] },
+  captureChip: { borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: spacing[3], paddingVertical: spacing[3], flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  pulseCard: { padding: spacing[4], gap: spacing[3] },
+  pulseHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing[3] },
+  pulseBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  pulseStats: { flexDirection: 'row', gap: spacing[2] },
+  pulseTile: { flex: 1, borderWidth: 1, borderRadius: radius.md, padding: spacing[3] },
+  nextUpCard: { borderRadius: radius.lg, padding: spacing[3], flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  recoveryCard: { padding: spacing[4] },
+  bundleSurface: { width: 220, padding: spacing[4], overflow: 'hidden' },
+  bundleIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   insightCard: { padding: spacing[4] },
   insightHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   insightAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[2], paddingVertical: spacing[2], paddingHorizontal: spacing[3], borderRadius: 8, marginTop: spacing[3], alignSelf: 'flex-start' },
+  promptCard: { padding: spacing[4] },
+  promptHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  promptAction: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingVertical: spacing[2], paddingHorizontal: spacing[3], borderRadius: radius.md, marginTop: spacing[3], alignSelf: 'flex-start' },
+  promptActionsRow: { flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap', marginTop: spacing[1] },
   empty: { padding: spacing[6], alignItems: 'center', gap: spacing[3], overflow: 'hidden' },
   emptyBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 999, marginTop: spacing[2] },
   emptyBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },

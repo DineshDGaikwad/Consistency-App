@@ -6,7 +6,19 @@ import { useTheme } from '@/store/ThemeContext';
 import { radius, shadow, spacing } from '@/constants/theme';
 import { CText } from '@/components/primitives/CText';
 import { Surface } from '@/components/primitives/Surface';
+import SensorProgress from '@/components/SensorProgress';
 import type { Task } from '@/features/tasks/types';
+
+// Icon per sensor type shown in the card header
+const SENSOR_ICONS: Record<string, 'walk-outline' | 'timer-outline' | 'barbell-outline' | 'water-outline' | 'pulse-outline' | 'navigate-outline' | 'heart-outline'> = {
+  steps: 'walk-outline',
+  timer: 'timer-outline',
+  reps:  'barbell-outline',
+  water: 'water-outline',
+  active: 'pulse-outline',
+  distance: 'navigate-outline',
+  heart_rate: 'heart-outline',
+};
 
 type Props = {
   task: Task;
@@ -15,14 +27,18 @@ type Props = {
   disabled?: boolean;
   onFocus?: (task: Task) => void;
   completing?: boolean;
+  /** Live step count from Pedometer — only used for tasks with sensor_type='steps' */
+  liveSteps?: number;
 };
 
-export const TaskCard = memo(function TaskCard({ task, onComplete, onSkip, disabled }: Props) {
+export const TaskCard = memo(function TaskCard({ task, onComplete, onSkip, disabled, liveSteps = 0 }: Props) {
   const { colors } = useTheme();
   const difficulty = Math.max(1, Math.min(5, task.difficulty || 3));
   const xp = difficulty * 10;
   const label = difficulty <= 2 ? 'Quick win' : difficulty === 3 ? 'Steady' : difficulty === 4 ? 'Hard' : 'Boss';
   const tint = difficulty <= 2 ? colors.success : difficulty === 3 ? colors.warning : difficulty === 4 ? colors.primary2 : colors.error;
+  const sensorIcon = task.sensor_type ? SENSOR_ICONS[task.sensor_type] : undefined;
+  const hasSensor  = !!task.sensor_type && task.sensor_type !== 'none';
 
   return (
     <View style={s.container}>
@@ -34,6 +50,9 @@ export const TaskCard = memo(function TaskCard({ task, onComplete, onSkip, disab
             <View style={[s.dot, { backgroundColor: tint }]} />
           </View>
           <CText variant="micro" tone="sub">{label}</CText>
+          {sensorIcon && (
+            <Ionicons name={sensorIcon} size={13} color={colors.textSub} style={{ marginLeft: 2 }} />
+          )}
           <View style={{ flex: 1 }} />
           <Surface layer="bg2" rounded="pill" border style={s.xpBadge}>
             <Ionicons name="flash" size={14} color={colors.warning} />
@@ -49,6 +68,17 @@ export const TaskCard = memo(function TaskCard({ task, onComplete, onSkip, disab
             {task.description}
           </CText>
         ) : null}
+
+        {/* Sensor tracking widget — shown for steps/timer/reps/water tasks */}
+        {hasSensor && (
+          <SensorProgress
+            sensorType={task.sensor_type!}
+            target={task.target}
+            liveSteps={liveSteps}
+            sensorConfig={task.sensor_config}
+            onComplete={() => onComplete(task.id)}
+          />
+        )}
 
         <View style={s.actions}>
           <TouchableOpacity

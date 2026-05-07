@@ -8,6 +8,8 @@ import { api } from './api';
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
     shouldPlaySound: true,
     shouldSetBadge: true,
   }),
@@ -44,7 +46,8 @@ export class PushNotificationService {
       // Get push token
       const projectId = Constants.expoConfig?.extra?.eas?.projectId;
       if (!projectId) {
-        console.log('Project ID not found in app config');
+        // Push notifications require EAS build with a real projectId — skip silently in dev
+        if (__DEV__) console.log('[Push] No EAS projectId configured — skipping token registration');
         return null;
       }
 

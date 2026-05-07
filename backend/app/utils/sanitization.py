@@ -3,7 +3,6 @@ Input sanitization and validation utilities.
 Prevents XSS, SQL injection, and other input-based attacks.
 """
 import re
-import html
 from typing import Optional
 
 
@@ -11,33 +10,26 @@ def sanitize_text(text: Optional[str], max_length: Optional[int] = None) -> str:
     """
     Sanitize text input by:
     1. Stripping leading/trailing whitespace
-    2. Escaping HTML entities
-    3. Removing control characters
+    2. Stripping HTML/script tags (not encoding — data is stored in DB and served to a mobile app)
+    3. Removing control characters except newlines and tabs
     4. Enforcing max length
-    
-    Args:
-        text: Input text to sanitize
-        max_length: Maximum allowed length (optional)
-    
-    Returns:
-        Sanitized text
     """
     if not text:
         return ""
-    
+
     # Strip whitespace
     text = text.strip()
-    
-    # Escape HTML entities to prevent XSS
-    text = html.escape(text)
-    
+
+    # Remove HTML/script tags entirely (strip, not encode)
+    text = re.sub(r'<[^>]+>', '', text)
+
     # Remove control characters except newlines and tabs
     text = re.sub(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', '', text)
-    
+
     # Enforce max length
     if max_length and len(text) > max_length:
         text = text[:max_length]
-    
+
     return text
 
 

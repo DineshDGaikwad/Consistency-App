@@ -5,6 +5,9 @@ interface User {
   id: number;
   email: string;
   name: string;
+  is_onboarded?: boolean;
+  email_verified?: boolean;
+  created_at?: string;
 }
 
 interface AuthState {

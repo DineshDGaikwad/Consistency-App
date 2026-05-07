@@ -1,8 +1,12 @@
 import { useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/store/ThemeContext';
 import { CText } from '@/components/primitives/CText';
 import { spacing } from '@/constants/theme';
+import { Surface } from '@/components/primitives/Surface';
+import SwipeableTabs from '@/components/SwipeableTabs';
+import { useConnections, useGroups, useLeaderboard } from '@/hooks/useSocial';
 import { ConnectionsTab } from './tabs/ConnectionsTab';
 import { GroupsTab } from './tabs/GroupsTab';
 import { LeaderboardTab } from './tabs/LeaderboardTab';
@@ -13,6 +17,12 @@ type Tab = 'connections' | 'groups' | 'leaderboard' | 'feed';
 export function SocialScreen() {
   const { colors } = useTheme();
   const [activeTab, setActiveTab] = useState<Tab>('connections');
+  const { data: connections } = useConnections();
+  const { data: groups } = useGroups();
+  const { data: leaderboard } = useLeaderboard();
+
+  const acceptedCount = connections?.filter((item) => item.status === 'accepted').length ?? 0;
+  const pendingCount = connections?.filter((item) => item.status === 'pending').length ?? 0;
 
   const tabs: { key: Tab; label: string }[] = [
     { key: 'connections', label: 'Connections' },
@@ -21,84 +31,46 @@ export function SocialScreen() {
     { key: 'feed', label: 'Feed' },
   ];
 
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'connections':
-        return <ConnectionsTab />;
-      case 'groups':
-        return <GroupsTab />;
-      case 'leaderboard':
-        return <LeaderboardTab />;
-      case 'feed':
-        return <FeedTab />;
-      default:
-        return null;
-    }
-  };
-
   return (
     <View style={[s.container, { backgroundColor: colors.bg0 }]}>
-      {/* Header */}
-      <View style={[s.header, { backgroundColor: colors.bg0, borderBottomColor: colors.strokeSubtle }]}>
-        <CText variant="heroTitle">Social</CText>
-        <CText variant="caption" tone="sub">Connect, compete, and grow together</CText>
-      </View>
+      <Surface layer="bg1" rounded="xl" border style={s.hero}>
+        <LinearGradient colors={[colors.primaryWash, 'transparent']} style={StyleSheet.absoluteFill} />
+        <CText variant="sectionLabel" tone="primary">Social hub</CText>
+        <CText variant="heroTitle" style={{ marginTop: spacing[1] }}>Compete with context.</CText>
+        <CText variant="caption" tone="sub" style={{ marginTop: spacing[1] }}>
+          Swipe across connections, groups, leaderboard, and feed.
+        </CText>
+        <View style={s.summaryRow}>
+          <View style={[s.summaryPill, { backgroundColor: colors.bg2, borderColor: colors.strokeSubtle }]}>
+            <CText variant="micro" tone="sub">{acceptedCount} allies</CText>
+          </View>
+          <View style={[s.summaryPill, { backgroundColor: colors.bg2, borderColor: colors.strokeSubtle }]}>
+            <CText variant="micro" tone="sub">{groups?.length ?? 0} groups</CText>
+          </View>
+          <View style={[s.summaryPill, { backgroundColor: colors.bg2, borderColor: colors.strokeSubtle }]}>
+            <CText variant="micro" tone="sub">{leaderboard?.length ?? 0} leaderboard peers</CText>
+          </View>
+          {pendingCount > 0 ? (
+            <View style={[s.summaryPill, { backgroundColor: colors.primaryWash, borderColor: colors.primaryBorder }]}>
+              <CText variant="micro" tone="primary">{pendingCount} pending</CText>
+            </View>
+          ) : null}
+        </View>
+      </Surface>
 
-      {/* Tabs */}
-      <View style={[s.tabBar, { backgroundColor: colors.bg0, borderBottomColor: colors.strokeSubtle }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabScroll}>
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                style={[
-                  s.tab,
-                  isActive && { borderBottomColor: colors.primary, borderBottomWidth: 2 },
-                ]}
-                onPress={() => setActiveTab(tab.key)}
-              >
-                <CText
-                  variant="body"
-                  tone={isActive ? 'primary' : 'sub'}
-                  style={{ fontWeight: isActive ? '700' : '600' }}
-                >
-                  {tab.label}
-                </CText>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {/* Content */}
-      <View style={s.content}>{renderContent()}</View>
+      <SwipeableTabs tabs={tabs} activeTab={activeTab} onTabChange={(key) => setActiveTab(key as Tab)}>
+        <ConnectionsTab />
+        <GroupsTab />
+        <LeaderboardTab />
+        <FeedTab />
+      </SwipeableTabs>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    paddingHorizontal: spacing[5],
-    paddingTop: spacing[6],
-    paddingBottom: spacing[4],
-    borderBottomWidth: 1,
-  },
-  tabBar: {
-    borderBottomWidth: 1,
-  },
-  tabScroll: {
-    paddingHorizontal: spacing[5],
-  },
-  tab: {
-    paddingVertical: spacing[3],
-    paddingHorizontal: spacing[4],
-    marginRight: spacing[2],
-  },
-  content: {
-    flex: 1,
-  },
+  container: { flex: 1, paddingHorizontal: spacing[5], paddingTop: spacing[6], paddingBottom: spacing[20], gap: spacing[4] },
+  hero: { padding: spacing[5], overflow: 'hidden' },
+  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginTop: spacing[3] },
+  summaryPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
 });

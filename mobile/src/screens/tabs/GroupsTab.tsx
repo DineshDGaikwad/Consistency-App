@@ -1,17 +1,19 @@
-import { View, StyleSheet, FlatList, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, StyleSheet, FlatList, TouchableOpacity, RefreshControl, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '@/store/ThemeContext';
 import { CText } from '@/components/primitives/CText';
 import { Surface } from '@/components/primitives/Surface';
 import { spacing, radius } from '@/constants/theme';
-import { useGroups, useDiscoverGroups, Group } from '@/hooks/useSocial';
+import { useGroups, useDiscoverGroups, useJoinGroup, Group } from '@/hooks/useSocial';
+import { ROUTINE_BUNDLES } from '@/features/tasks/routines';
 
 export function GroupsTab() {
   const { colors } = useTheme();
   const nav = useNavigation<any>();
   const { data: myGroups, isLoading: loadingMy, refetch: refetchMy } = useGroups();
   const { data: discoverGroups, isLoading: loadingDiscover, refetch: refetchDiscover } = useDiscoverGroups();
+  const joinGroup = useJoinGroup();
 
   const handleRefresh = () => {
     refetchMy();
@@ -48,7 +50,7 @@ export function GroupsTab() {
           </View>
         </View>
         {!isMember && (
-          <TouchableOpacity style={[s.joinBtn, { backgroundColor: colors.primary }]}>
+          <TouchableOpacity style={[s.joinBtn, { backgroundColor: colors.primary }]} onPress={() => joinGroup.mutate(item.id)}>
             <CText variant="caption" style={{ color: '#fff' }}>Join Group</CText>
           </TouchableOpacity>
         )}
@@ -81,6 +83,25 @@ export function GroupsTab() {
               <Ionicons name="add" size={20} color="#fff" />
               <CText variant="body" style={{ color: '#fff' }}>Create Group</CText>
             </TouchableOpacity>
+
+            <View style={s.section}>
+              <CText variant="sectionLabel" tone="muted">Team routine ideas</CText>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing[3] }}>
+                {ROUTINE_BUNDLES.slice(0, 4).map((bundle) => (
+                  <TouchableOpacity key={bundle.id} onPress={() => nav.navigate('Create', { bundleId: bundle.id })}>
+                    <Surface layer="bg1" rounded="lg" border style={s.teamRoutineCard}>
+                      <View style={[s.teamRoutineIcon, { backgroundColor: `${bundle.accent}20` }]}>
+                        <Ionicons name={bundle.icon as any} size={16} color={bundle.accent} />
+                      </View>
+                      <CText variant="body" style={{ marginTop: spacing[2] }}>{bundle.label}</CText>
+                      <CText variant="caption" tone="sub" numberOfLines={2} style={{ marginTop: spacing[1] }}>
+                        {bundle.subtitle}
+                      </CText>
+                    </Surface>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
 
             {/* My Groups */}
             <View style={s.section}>
@@ -148,6 +169,17 @@ const s = StyleSheet.create({
   },
   section: {
     gap: spacing[3],
+  },
+  teamRoutineCard: {
+    width: 220,
+    padding: spacing[4],
+  },
+  teamRoutineIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   card: {
     padding: spacing[4],

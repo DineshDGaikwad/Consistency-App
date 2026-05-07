@@ -61,6 +61,7 @@ def get_user_tasks(
         Task.is_active == True,
         Task.deleted_at == None
     )
+
     total = query.count()
     tasks = query.offset((page - 1) * page_size).limit(page_size).all()
     result = PaginatedTasks(
@@ -72,6 +73,11 @@ def get_user_tasks(
     )
     cache_set(cache_key, result.model_dump_json(), TASKS_TTL)
     return result
+
+
+def get_task_by_id(user_id: int, task_id: int, db: Session) -> TaskOut:
+    task = _get_task_or_404(user_id, task_id, db)
+    return TaskOut.model_validate(task)
 
 
 def update_task(user_id: int, task_id: int, data: TaskUpdate, db: Session) -> TaskOut:
@@ -190,7 +196,9 @@ def complete_task(
     stats.level = max(1, stats.xp // 100)
     stats.consistency_index = ci
     stats.total_completions = (stats.total_completions or 0) + 1
-    stats.coins = (stats.coins or 0) + task.difficulty
+    old_coins = stats.coins or 0              # capture BEFORE adding coins
+    new_coins = old_coins + task.difficulty
+    stats.coins = new_coins
 
     level_up = stats.level > old_level
 
@@ -200,8 +208,6 @@ def complete_task(
 
     # Check coin tier upgrade
     from app.services.rank_service import get_coin_tier, COIN_TIERS
-    old_coins = (stats.coins or 0)
-    new_coins = old_coins + task.difficulty
     old_tier = get_coin_tier(old_coins).tier
     new_tier = get_coin_tier(new_coins).tier
     coin_tier_up = old_tier != new_tier
@@ -231,25 +237,33 @@ def complete_task(
         "db":                db,  # analytics handler writes ActivityLog inline
     })
     
-    # Send push notifications for milestones
+    # Send push notifications for milestones (fire-and-forget via background thread)
+    import threading
     import asyncio
     from app.services.push_notification_service import push_service, NotificationTemplates
-    
+
+    def _send_push(coro):
+        """Run an async push notification coroutine in a fresh event loop on a background thread."""
+        try:
+            loop = asyncio.new_event_loop()
+            loop.run_until_complete(coro)
+            loop.close()
+        except Exception:
+            pass  # push failures must never break the task completion flow
+
     if level_up:
-        asyncio.create_task(
-            push_service.send_notification(
-                user_id,
-                *NotificationTemplates.level_up(stats.level)
-            )
-        )
-    
+        threading.Thread(
+            target=_send_push,
+            args=(push_service.send_notification(user_id, *NotificationTemplates.level_up(stats.level)),),
+            daemon=True,
+        ).start()
+
     if streak.current_streak in [7, 14, 30, 60, 100]:
-        asyncio.create_task(
-            push_service.send_notification(
-                user_id,
-                *NotificationTemplates.streak_milestone(streak.current_streak)
-            )
-        )
+        threading.Thread(
+            target=_send_push,
+            args=(push_service.send_notification(user_id, *NotificationTemplates.streak_milestone(streak.current_streak)),),
+            daemon=True,
+        ).start()
 
     db.commit()
     cache_delete_pattern(f"dashboard:{user_id}:*")

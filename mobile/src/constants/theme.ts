@@ -127,7 +127,9 @@ export type AppColors = {
   purple: string;
   red: string;
   greenDim: string;
+  successDim: string;
   yellowDim: string;
+  warningDim: string;
   blueDim: string;
   purpleDim: string;
   redDim: string;
@@ -174,7 +176,9 @@ export const darkColors: AppColors = {
   purple: '#7C5CFF',
   red: '#FF4D6D',
   greenDim: 'rgba(46,229,157,0.12)',
+  successDim: 'rgba(46,229,157,0.12)',
   yellowDim: 'rgba(255,193,77,0.12)',
+  warningDim: 'rgba(255,193,77,0.12)',
   blueDim: 'rgba(82,182,255,0.12)',
   purpleDim: 'rgba(124,92,255,0.12)',
   redDim: 'rgba(255,77,109,0.12)',
@@ -221,7 +225,9 @@ export const lightColors: AppColors = {
   purple: '#5B4BFF',
   red: '#E21D48',
   greenDim: 'rgba(11,191,123,0.10)',
+  successDim: 'rgba(11,191,123,0.10)',
   yellowDim: 'rgba(211,138,0,0.10)',
+  warningDim: 'rgba(211,138,0,0.10)',
   blueDim: 'rgba(20,125,255,0.10)',
   purpleDim: 'rgba(91,75,255,0.10)',
   redDim: 'rgba(226,29,72,0.10)',

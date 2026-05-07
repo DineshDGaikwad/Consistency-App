@@ -1,7 +1,9 @@
 export const TASK_TEMPLATES: Record<string, { title: string; difficulty: number; sensor: string; target: number | null; minutes: number | null }[]> = {
   fitness: [
     { title: '10,000 steps daily',     difficulty: 3, sensor: 'steps', target: 10000, minutes: 90 },
-    { title: '5km run',                difficulty: 3, sensor: 'steps', target: 5000,  minutes: 30 },
+    { title: '5km run',                difficulty: 3, sensor: 'distance', target: 5,  minutes: 30 },
+    { title: '20 min active recovery', difficulty: 2, sensor: 'active', target: 20, minutes: 20 },
+    { title: 'Zone 2 cardio 20 min',   difficulty: 3, sensor: 'heart_rate', target: 20, minutes: 20 },
     { title: '100 pushups',            difficulty: 4, sensor: 'reps',  target: 100,   minutes: 20 },
     { title: '50 squats',              difficulty: 2, sensor: 'reps',  target: 50,    minutes: 10 },
     { title: '30 min workout',         difficulty: 3, sensor: 'timer', target: 30,    minutes: 30 },

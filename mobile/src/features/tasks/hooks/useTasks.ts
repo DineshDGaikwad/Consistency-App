@@ -59,6 +59,9 @@ export const useCreateTask = () => {
           difficulty: data.difficulty,
           estimated_minutes: data.estimated_minutes ?? null,
           schedule_type: data.schedule_type,
+          target: data.target ?? null,
+          sensor_type: data.sensor_type ?? null,
+          sensor_config: data.sensor_config ?? null,
           is_active: true,
           created_at: new Date().toISOString(),
         };

@@ -1,62 +1,34 @@
 /**
  * useMotionTracker
  * ─────────────────────────────────────────────────────────────────────────────
- * Real-time step counter using Accelerometer magnitude peak detection.
- * Algorithm: sliding window peak detection on |a| = √(x²+y²+z²)
- * Persists daily count to AsyncStorage, auto-resets at midnight.
+ * Real-time step counter using the hardware Pedometer sensor via expo-sensors.
+ * Strategy:
+ *   1. On mount, read steps since start of day via Pedometer.getStepCountAsync
+ *   2. Subscribe to watchStepCount for live delta updates
+ *   3. Persist + auto-reset at midnight via AsyncStorage
  *
- * Works on both iOS and Android via expo-sensors.
+ * Uses hardware step counter on both iOS and Android — far more accurate and
+ * battery-efficient than accelerometer peak detection.
  */
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Accelerometer } from 'expo-sensors';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const STORAGE_KEY = 'motion_steps_v1';
-const SAMPLE_INTERVAL_MS = 100;       // 10 Hz — good balance of accuracy vs battery
-const PEAK_THRESHOLD     = 1.15;      // |a| must exceed this to count as a step
-const MIN_STEP_INTERVAL  = 300;       // ms — debounce: ignore peaks < 300ms apart
-const WINDOW_SIZE        = 5;         // samples in sliding window for smoothing
-
-interface StoredSteps {
-  date: string;   // 'YYYY-MM-DD'
-  count: number;
-}
-
-function todayStr() {
-  return new Date().toISOString().split('T')[0];
-}
+import { Pedometer } from 'expo-sensors';
+import { getStoredStepsForToday, persistSteps, startOfToday } from '@/services/sensorStorage';
 
 export function useMotionTracker(enabled: boolean) {
   const [steps, setSteps]         = useState(0);
   const [isTracking, setTracking] = useState(false);
+  const [isAvailable, setAvailable] = useState<boolean | null>(null);
 
-  const stepsRef       = useRef(0);
-  const lastStepTime   = useRef(0);
-  const windowRef      = useRef<number[]>([]);
-  const prevMagRef     = useRef(0);
-  const wasAboveRef    = useRef(false);
-  const subscriptionRef = useRef<any>(null);
+  const baseStepsRef    = useRef(0);   // steps since start of day at mount time
+  const stepsRef        = useRef(0);   // live total
+  const subscriptionRef = useRef<{ remove: () => void } | null>(null);
 
-  // ── Load persisted steps for today ──────────────────────────────────────────
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
-      if (!raw) return;
-      try {
-        const stored: StoredSteps = JSON.parse(raw);
-        if (stored.date === todayStr()) {
-          stepsRef.current = stored.count;
-          setSteps(stored.count);
-        }
-      } catch {}
-    });
-  }, []);
-
-  // ── Persist steps ────────────────────────────────────────────────────────────
+  // ── Persist helper ──────────────────────────────────────────────────────────
   const persist = useCallback((count: number) => {
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ date: todayStr(), count }));
+    persistSteps(count).catch(() => {});
   }, []);
 
-  // ── Start / stop tracking ────────────────────────────────────────────────────
+  // ── Main effect — start/stop Pedometer ──────────────────────────────────────
   useEffect(() => {
     if (!enabled) {
       subscriptionRef.current?.remove();
@@ -65,51 +37,62 @@ export function useMotionTracker(enabled: boolean) {
       return;
     }
 
-    Accelerometer.isAvailableAsync().then((available) => {
-      if (!available) return;
+    let cancelled = false;
 
-      Accelerometer.setUpdateInterval(SAMPLE_INTERVAL_MS);
-      setTracking(true);
+    (async () => {
+      const available = await Pedometer.isAvailableAsync();
+      setAvailable(available);
 
-      subscriptionRef.current = Accelerometer.addListener(({ x, y, z }) => {
-        // Magnitude of acceleration vector
-        const mag = Math.sqrt(x * x + y * y + z * z);
+      if (!available || cancelled) return;
 
-        // Smooth with sliding window
-        windowRef.current.push(mag);
-        if (windowRef.current.length > WINDOW_SIZE) windowRef.current.shift();
-        const smoothed = windowRef.current.reduce((a, b) => a + b, 0) / windowRef.current.length;
+      // Load persisted count for today (in case app was backgrounded)
+      const storedCount = await getStoredStepsForToday();
+      if (storedCount > 0) {
+        stepsRef.current = storedCount;
+        setSteps(storedCount);
+      }
 
-        // Peak detection: rising edge crosses threshold, then falls back
-        const now = Date.now();
-        if (smoothed > PEAK_THRESHOLD && !wasAboveRef.current) {
-          wasAboveRef.current = true;
-          if (now - lastStepTime.current > MIN_STEP_INTERVAL) {
-            lastStepTime.current = now;
-            stepsRef.current += 1;
-            setSteps(stepsRef.current);
-            persist(stepsRef.current);
-          }
-        } else if (smoothed <= PEAK_THRESHOLD) {
-          wasAboveRef.current = false;
+      // Get steps since start of today from the hardware pedometer
+      try {
+        const result = await Pedometer.getStepCountAsync(startOfToday(), new Date());
+        if (!cancelled) {
+          baseStepsRef.current = result.steps;
+          stepsRef.current = result.steps;
+          setSteps(result.steps);
+          persist(result.steps);
         }
+      } catch {
+        // getStepCountAsync is not available on all devices; watchStepCount still works
+      }
 
-        prevMagRef.current = smoothed;
+      if (cancelled) return;
+
+      // Subscribe to live delta updates
+      subscriptionRef.current = Pedometer.watchStepCount((result) => {
+        if (cancelled) return;
+        const total = baseStepsRef.current + result.steps;
+        stepsRef.current = total;
+        setSteps(total);
+        persist(total);
       });
-    });
+
+      setTracking(true);
+    })();
 
     return () => {
+      cancelled = true;
       subscriptionRef.current?.remove();
       subscriptionRef.current = null;
       setTracking(false);
     };
-  }, [enabled]);
+  }, [enabled, persist]);
 
   const reset = useCallback(() => {
     stepsRef.current = 0;
+    baseStepsRef.current = 0;
     setSteps(0);
     persist(0);
-  }, []);
+  }, [persist]);
 
-  return { steps, isTracking, reset };
+  return { steps, isTracking, isAvailable, reset };
 }

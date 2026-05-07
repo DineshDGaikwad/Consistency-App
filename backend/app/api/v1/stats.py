@@ -33,26 +33,8 @@ router = APIRouter()
 
 @router.get("/dashboard", response_model=DashboardOut)
 def dashboard(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    cache_key = f"dashboard:{user.id}"
-    
-    # Try to get from cache
-    cached = cache_get(cache_key)
-    if cached:
-        try:
-            return DashboardOut(**json.loads(cached))
-        except Exception:
-            pass
-    
-    # Get fresh data
-    result = task_service.get_dashboard(user.id, db)
-    
-    # Cache for 2 minutes
-    try:
-        cache_set(cache_key, json.dumps(result.model_dump()), ttl=120)
-    except Exception:
-        pass
-    
-    return result
+    # Caching is handled inside task_service.get_dashboard with key dashboard:{id}:v2
+    return task_service.get_dashboard(user.id, db)
 
 
 @router.get("/consistency", response_model=ConsistencyReport)

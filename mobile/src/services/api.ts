@@ -3,11 +3,12 @@ import Constants from 'expo-constants';
 import { useAuthStore } from '@/store/useAuthStore';
 
 const debuggerHost = Constants.expoConfig?.hostUri?.split(':').shift();
-const API_URL = debuggerHost 
+const API_URL = debuggerHost
   ? `http://${debuggerHost}:8000/api/v1`
-  : process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.5:8000/api/v1';
+  : process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
-console.log('🌐 API URL:', API_URL);
+// Remove this log in production; left here for local debugging only
+if (__DEV__) console.log('[API] Base URL:', API_URL);
 
 export const api = axios.create({
   baseURL: API_URL,

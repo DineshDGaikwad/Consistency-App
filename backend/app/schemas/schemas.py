@@ -36,6 +36,9 @@ class UserOut(BaseModel):
     id: int
     email: str
     name: Optional[str]
+    is_onboarded: bool = False
+    email_verified: bool = False
+    created_at: Optional[datetime] = None
     model_config = {"from_attributes": True}
 
 class Token(BaseModel):
@@ -54,7 +57,8 @@ class TokenRefreshOut(BaseModel):
 
 # ─── Tasks ───────────────────────────────────────────────────────────────────
 
-VALID_SENSOR_TYPES = {"steps", "timer", "reps", "water", "none"}
+VALID_SENSOR_TYPES = {"steps", "timer", "reps", "water", "active", "distance", "heart_rate", "none"}
+VALID_SCHEDULE_TYPES = {"one_time", "daily", "weekly", "monthly", "yearly"}
 
 class TaskCreate(BaseModel):
     title: str
@@ -64,6 +68,7 @@ class TaskCreate(BaseModel):
     schedule_type: str = "daily"
     target: Optional[int] = None
     sensor_type: Optional[str] = None
+    sensor_config: Optional[dict] = None
 
     @field_validator("difficulty")
     @classmethod
@@ -92,6 +97,13 @@ class TaskCreate(BaseModel):
             raise ValueError(f"sensor_type must be one of {VALID_SENSOR_TYPES}")
         return v
 
+    @field_validator("schedule_type")
+    @classmethod
+    def schedule_type_valid(cls, v: str) -> str:
+        if v not in VALID_SCHEDULE_TYPES:
+            raise ValueError(f"schedule_type must be one of {VALID_SCHEDULE_TYPES}")
+        return v
+
     @field_validator("target")
     @classmethod
     def target_positive(cls, v: Optional[int]) -> Optional[int]:
@@ -114,6 +126,14 @@ class TaskUpdate(BaseModel):
     schedule_type: Optional[str] = None
     target: Optional[int] = None
     sensor_type: Optional[str] = None
+    sensor_config: Optional[dict] = None
+
+    @field_validator("schedule_type")
+    @classmethod
+    def schedule_type_valid(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in VALID_SCHEDULE_TYPES:
+            raise ValueError(f"schedule_type must be one of {VALID_SCHEDULE_TYPES}")
+        return v
 
 class TaskOut(BaseModel):
     id: int
@@ -126,6 +146,7 @@ class TaskOut(BaseModel):
     created_at: datetime
     target: Optional[int] = None
     sensor_type: Optional[str] = None
+    sensor_config: Optional[dict] = None
     model_config = {"from_attributes": True}
 
 class CompleteTaskRequest(BaseModel):
@@ -384,13 +405,26 @@ class ConsultationOut(BaseModel):
 
 class SubscriptionOut(BaseModel):
     plan: str
+    plan_display_name: str
     status: str
     expires_at: Optional[datetime]
     streak_freeze_count: int
+    allowed_schedules: List[str]
+    feature_flags: List[str]
+    task_creation_mode: str
+    is_paid: bool
+    is_active: bool
     model_config = {"from_attributes": True}
 
 class SubscribeRequest(BaseModel):
     plan: str  # "pro" | "elite"
+
+    @field_validator("plan")
+    @classmethod
+    def plan_valid(cls, v: str) -> str:
+        if v not in {"pro", "elite"}:
+            raise ValueError("plan must be one of {'pro', 'elite'}")
+        return v
 
 # ─── AI ──────────────────────────────────────────────────────────────────────
 

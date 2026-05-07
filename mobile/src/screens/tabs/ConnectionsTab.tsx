@@ -1,19 +1,23 @@
 import { View, StyleSheet, FlatList, TouchableOpacity, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '@/store/ThemeContext';
 import { CText } from '@/components/primitives/CText';
 import { Surface } from '@/components/primitives/Surface';
 import { spacing, radius } from '@/constants/theme';
 import { useConnections, useAcceptConnection, useRejectConnection, Connection } from '@/hooks/useSocial';
+import { ROUTINE_BUNDLES } from '@/features/tasks/routines';
 
 export function ConnectionsTab() {
   const { colors } = useTheme();
+  const nav = useNavigation<any>();
   const { data: connections, isLoading, refetch } = useConnections();
   const acceptMutation = useAcceptConnection();
   const rejectMutation = useRejectConnection();
 
   const pendingRequests = connections?.filter((c) => c.status === 'pending') || [];
   const acceptedConnections = connections?.filter((c) => c.status === 'accepted') || [];
+  const accountabilityPair = acceptedConnections[0];
 
   const handleAccept = (connectionId: number) => {
     acceptMutation.mutate(connectionId);
@@ -105,6 +109,33 @@ export function ConnectionsTab() {
         renderItem={() => null}
         ListHeaderComponent={
           <View style={s.content}>
+            {accountabilityPair ? (
+              <Surface layer="bg1" rounded="lg" border style={s.pairCard}>
+                <View style={s.cardHeader}>
+                  <View style={[s.avatar, { backgroundColor: colors.primaryDim }]}>
+                    <CText variant="title" tone="primary">{accountabilityPair.connected_user.name.charAt(0).toUpperCase()}</CText>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <CText variant="sectionLabel" tone="muted">Accountability pair</CText>
+                    <CText variant="body">{accountabilityPair.connected_user.name}</CText>
+                    <CText variant="caption" tone="sub">Use your closest connection as a shared consistency anchor.</CText>
+                  </View>
+                </View>
+                <View style={s.pairActions}>
+                  {ROUTINE_BUNDLES.slice(0, 3).map((bundle) => (
+                    <TouchableOpacity
+                      key={bundle.id}
+                      style={[s.supportPill, { backgroundColor: colors.bg2, borderColor: colors.strokeSubtle }]}
+                      onPress={() => nav.navigate('Create', { bundleId: bundle.id })}
+                    >
+                      <Ionicons name={bundle.icon as any} size={14} color={bundle.accent} />
+                      <CText variant="micro" tone="sub">{bundle.label}</CText>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </Surface>
+            ) : null}
+
             {pendingRequests.length > 0 && (
               <View style={s.section}>
                 <CText variant="sectionLabel" tone="muted">Pending Requests ({pendingRequests.length})</CText>
@@ -158,6 +189,10 @@ const s = StyleSheet.create({
   section: {
     gap: spacing[3],
   },
+  pairCard: {
+    padding: spacing[4],
+    gap: spacing[3],
+  },
   card: {
     padding: spacing[4],
     gap: spacing[3],
@@ -178,6 +213,11 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing[2],
   },
+  pairActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing[2],
+  },
   actionBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -186,6 +226,15 @@ const s = StyleSheet.create({
     gap: spacing[2],
     paddingVertical: spacing[2],
     borderRadius: radius.md,
+  },
+  supportPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1],
+    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
   },
   statusBadge: {
     alignSelf: 'flex-start',

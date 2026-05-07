@@ -1,7 +1,7 @@
 """Add social features tables
 
 Revision ID: 002_social_features
-Revises: 001_initial
+Revises: 001_add_admin_tables
 Create Date: 2024-01-15 10:00:00.000000
 
 """
@@ -11,7 +11,7 @@ from sqlalchemy.dialects import mysql
 
 # revision identifiers, used by Alembic.
 revision = '002_social_features'
-down_revision = '001_initial'
+down_revision = '001_add_admin_tables'
 branch_labels = None
 depends_on = None
 

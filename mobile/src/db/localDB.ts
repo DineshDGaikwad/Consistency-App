@@ -21,7 +21,8 @@ export async function initDB() {
       synced INTEGER DEFAULT 1,
       deleted_at TEXT,
       target INTEGER,
-      sensor_type TEXT
+      sensor_type TEXT,
+      sensor_config TEXT
     );
 
     CREATE TABLE IF NOT EXISTS pending_actions (
@@ -57,6 +58,7 @@ export async function initDB() {
   await _runSafe(`ALTER TABLE pending_actions ADD COLUMN max_retries INTEGER DEFAULT 5`);
   await _runSafe(`ALTER TABLE tasks ADD COLUMN target INTEGER`);
   await _runSafe(`ALTER TABLE tasks ADD COLUMN sensor_type TEXT`);
+  await _runSafe(`ALTER TABLE tasks ADD COLUMN sensor_config TEXT`);
 }
 
 async function _runSafe(sql: string) {
@@ -86,10 +88,10 @@ export async function cacheTasks(tasks: any[]) {
   for (const t of tasks) {
     await db.runAsync(
       `INSERT OR REPLACE INTO tasks
-       (id, title, description, difficulty, estimated_minutes, schedule_type, is_active, created_at, synced, target, sensor_type)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+       (id, title, description, difficulty, estimated_minutes, schedule_type, is_active, created_at, synced, target, sensor_type, sensor_config)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       [t.id, t.title, t.description ?? null, t.difficulty, t.estimated_minutes ?? null,
-       t.schedule_type, t.is_active ? 1 : 0, t.created_at, t.target ?? null, t.sensor_type ?? null]
+       t.schedule_type, t.is_active ? 1 : 0, t.created_at, t.target ?? null, t.sensor_type ?? null, t.sensor_config ? JSON.stringify(t.sensor_config) : null]
     );
   }
 }

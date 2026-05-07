@@ -99,7 +99,16 @@ def compute_task_behavior_score(user_id: int, task_id: int, db: Session) -> Dict
 
     # Days since task was created
     days_active = max((datetime.utcnow() - task.created_at).days, 1)
-    expected = days_active if task.schedule_type == "daily" else days_active // 7
+    if task.schedule_type == "daily":
+        expected = days_active
+    elif task.schedule_type == "weekly":
+        expected = days_active // 7
+    elif task.schedule_type == "monthly":
+        expected = max(days_active // 30, 1)
+    elif task.schedule_type == "yearly":
+        expected = max(days_active // 365, 1)
+    else:
+        expected = 1
     success_rate = min(total / max(expected, 1), 1.0)
 
     # Average completion hour
@@ -354,6 +363,9 @@ def get_suggestions(fail_rate: float, best_hour: Optional[int]) -> List[str]:
 
 def _detect_sensor_type_from_title(title: str) -> str:
     t = title.lower()
+    if any(k in t for k in ["km", "kilometer", "kilometre", "mile", "distance", "cycle", "ride"]): return "distance"
+    if any(k in t for k in ["heart rate", "heart-rate", "bpm", "zone 2", "zone 3", "zone 4", "cardio zone"]): return "heart_rate"
+    if any(k in t for k in ["active", "movement", "move", "workout", "exercise"]): return "active"
     if any(k in t for k in ["step", "walk", "run", "jog", "hike"]): return "steps"
     if any(k in t for k in ["water", "glass", "drink", "hydrat"]):   return "water"
     if any(k in t for k in ["pushup", "squat", "rep", "curl", "lunge", "burpee"]): return "reps"
@@ -363,7 +375,7 @@ def _detect_sensor_type_from_title(title: str) -> str:
 
 def _detect_target_from_title(title: str) -> Optional[int]:
     import re
-    m = re.search(r"(\d[\d,]*)\s*(step|walk|glass|min|rep|pushup|squat|ml|litre|liter|km)", title, re.I)
+    m = re.search(r"(\d[\d,]*)\s*(step|walk|glass|min|rep|pushup|squat|ml|litre|liter|km|mile|bpm)", title, re.I)
     if m:
         try:
             return int(m.group(1).replace(",", ""))

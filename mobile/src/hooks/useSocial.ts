@@ -68,6 +68,21 @@ export interface LeaderboardEntry {
   rank: number;
 }
 
+export interface ChallengeParticipant {
+  id: number;
+  challenge_id: number;
+  user_id: number;
+  progress: number;
+  completed?: boolean;
+  joined_at: string;
+  completed_at?: string | null;
+  user?: {
+    id: number;
+    name: string;
+    email: string;
+  };
+}
+
 export interface ActivityFeedItem {
   id: number;
   user_id: number;
@@ -225,6 +240,18 @@ export function useGroupChallenges(groupId: number) {
       return data;
     },
     enabled: !!groupId,
+  });
+}
+
+export function useChallengeParticipants(groupId: number | undefined, challengeId: number | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['groups', groupId, 'challenges', challengeId, 'participants'],
+    queryFn: async () => {
+      const { data } = await api.get<ChallengeParticipant[]>(`/groups/${groupId}/challenges/${challengeId}/participants`);
+      return data;
+    },
+    enabled: !!groupId && !!challengeId && enabled,
+    refetchInterval: 60_000,
   });
 }
 

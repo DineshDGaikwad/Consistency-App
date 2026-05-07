@@ -4,14 +4,13 @@
 
 ---
 
-## 📚 Documentation
+## Documentation
 
 | Document | Description |
-|---|---|
-| [SETUP.md](SETUP.md) | Complete installation and configuration guide |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | Development workflow and best practices |
-| [TESTING.md](TESTING.md) | Testing procedures and guidelines |
-| [specs.md](specs.md) | Full product specification |
+|----------|-------------|
+| [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | App vision, tech stack, architecture, feature status |
+| [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) | Setup, development workflow, deployment, push notifications |
+| [docs/TESTING_AND_ROADMAP.md](docs/TESTING_AND_ROADMAP.md) | Manual test suites, roadmap, known bugs, implementation history |
 
 ---
 

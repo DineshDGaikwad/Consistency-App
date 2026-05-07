@@ -13,6 +13,9 @@ router = APIRouter()
 
 # ─── Keyword detection (mirrors mobile detectSensorType) ─────────────────────
 _STEP_KW  = ["step", "walk", "run", "jog", "hike"]
+_ACTIVE_KW = ["active", "movement", "move", "workout", "exercise"]
+_DISTANCE_KW = ["km", "kilometer", "kilometre", "mile", "distance", "cycle", "ride"]
+_HR_KW = ["heart rate", "heart-rate", "bpm", "zone 2", "zone 3", "zone 4", "cardio zone"]
 _TIMER_KW = ["minute", "min", "hour", "meditat", "read", "study", "focus", "work", "practice", "stretch", "yoga", "plank"]
 _REPS_KW  = ["pushup", "push-up", "pullup", "pull-up", "squat", "situp", "sit-up", "rep", "curl", "press", "lunge", "burpee", "crunch"]
 _WATER_KW = ["water", "glass", "drink", "hydrat", "litre", "liter"]
@@ -21,7 +24,9 @@ _WATER_KW = ["water", "glass", "drink", "hydrat", "litre", "liter"]
 TASK_TEMPLATES = {
     "fitness": [
         {"title": "10,000 steps daily",     "difficulty": 3, "sensor": "steps",  "target": 10000, "minutes": 90},
-        {"title": "5km run",                "difficulty": 3, "sensor": "steps",  "target": 5000,  "minutes": 30},
+        {"title": "5km run",                "difficulty": 3, "sensor": "distance",  "target": 5,  "minutes": 30},
+        {"title": "20 min active recovery", "difficulty": 2, "sensor": "active",    "target": 20, "minutes": 20},
+        {"title": "Zone 2 cardio 20 min",   "difficulty": 3, "sensor": "heart_rate", "target": 20, "minutes": 20},
         {"title": "100 pushups",            "difficulty": 4, "sensor": "reps",   "target": 100,   "minutes": 20},
         {"title": "50 squats",              "difficulty": 2, "sensor": "reps",   "target": 50,    "minutes": 10},
         {"title": "30 min workout",         "difficulty": 3, "sensor": "timer",  "target": 30,    "minutes": 30},
@@ -75,6 +80,9 @@ TASK_TEMPLATES = {
 
 def _detect_sensor(text: str) -> str:
     t = text.lower()
+    if any(k in t for k in _DISTANCE_KW): return "distance"
+    if any(k in t for k in _HR_KW): return "heart_rate"
+    if any(k in t for k in _ACTIVE_KW): return "active"
     if any(k in t for k in _STEP_KW):  return "steps"
     if any(k in t for k in _WATER_KW): return "water"
     if any(k in t for k in _REPS_KW):  return "reps"
@@ -84,7 +92,7 @@ def _detect_sensor(text: str) -> str:
 
 def _detect_target(text: str) -> Optional[int]:
     import re
-    m = re.search(r"(\d[\d,]*)\s*(step|walk|glass|min|rep|pushup|squat|ml|litre|liter|km)", text, re.I)
+    m = re.search(r"(\d[\d,]*)\s*(step|walk|glass|min|rep|pushup|squat|ml|litre|liter|km|mile|bpm)", text, re.I)
     if m:
         try:
             return int(m.group(1).replace(",", ""))

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 from app.models.models import User, Streak, UserStats, RefreshToken
-from app.schemas.schemas import UserCreate, Token, UserOut, TokenRefreshOut
+from app.schemas.schemas import UserCreate, UserLogin, Token, UserOut, TokenRefreshOut
 from app.core.security import (
     hash_password, verify_password,
     create_access_token, create_refresh_token, decode_refresh_token
@@ -43,7 +43,7 @@ def register(data: UserCreate, db: Session) -> Token:
     )
 
 
-def login(data: UserCreate, db: Session) -> Token:
+def login(data: UserLogin, db: Session) -> Token:
     user = db.query(User).filter(
         User.email == data.email,
         User.deleted_at == None

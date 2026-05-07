@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider } from '@/store/ThemeContext';
 import { ToastProvider } from '@/store/ToastContext';
 import RootNavigator from '@/navigation/RootNavigator';
@@ -8,9 +9,11 @@ import { initDB } from '@/db/localDB';
 import { useAuthStore } from '@/store/useAuthStore';
 import { startSyncListener } from '@/services/syncEngine';
 import { registerBackgroundSync } from '@/services/backgroundSync';
+import { registerBackgroundSteps } from '@/services/backgroundSteps';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PushNotificationService, handleNotificationTap } from '@/services/pushNotifications';
 import * as Notifications from 'expo-notifications';
+import { useTheme } from '@/store/ThemeContext';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,6 +29,7 @@ const queryClient = new QueryClient({
 });
 
 function AppBootstrap() {
+  const { isDark, colors } = useTheme();
   const hydrate = useAuthStore((s) => s.hydrate);
   const isHydrated = useAuthStore((s) => s.isHydrated);
   const token = useAuthStore((s) => s.token);
@@ -39,6 +43,7 @@ function AppBootstrap() {
     ]).catch(console.error);
 
     registerBackgroundSync().catch(console.error);
+  registerBackgroundSteps().catch(console.error);
     const unsubscribe = startSyncListener(
       undefined,
       () => {
@@ -90,7 +95,12 @@ function AppBootstrap() {
     );
   }
 
-  return <RootNavigator ref={navigationRef} />;
+  return (
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={colors.bg0} />
+      <RootNavigator ref={navigationRef} />
+    </>
+  );
 }
 
 export default function App() {

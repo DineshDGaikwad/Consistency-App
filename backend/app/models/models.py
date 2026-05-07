@@ -44,13 +44,14 @@ class Task(Base):
     description = Column(Text)
     difficulty = Column(Integer, default=1)
     estimated_minutes = Column(Integer)
-    schedule_type = Column(Enum("one_time", "daily", "weekly"), default="daily")
+    schedule_type = Column(Enum("one_time", "daily", "weekly", "monthly", "yearly"), default="daily")
     is_active = Column(Boolean, default=True)
     deleted_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
     target = Column(Integer, nullable=True)        # e.g. 10000 steps, 8 glasses
-    sensor_type = Column(String(20), nullable=True) # steps | timer | reps | water | none
+    sensor_type = Column(String(20), nullable=True) # steps | timer | reps | water | active | distance | heart_rate | none
+    sensor_config = Column(JSON, nullable=True)
 
     __table_args__ = (
         Index("idx_tasks_user_active", "user_id", "is_active"),

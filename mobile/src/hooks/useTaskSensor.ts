@@ -5,7 +5,10 @@
  * then provides live progress tracking for that sensor type.
  *
  * Sensor types:
- *   steps  → Accelerometer peak detection (useMotionTracker)
+ *   steps  → Hardware pedometer (useMotionTracker)
+ *   active → Accelerometer movement detection
+ *   distance → GPS distance tracking
+ *   heart_rate → Stored config for heart-rate zone tasks
  *   timer  → Elapsed time in minutes (setInterval)
  *   reps   → Manual tap counter with haptic feedback
  *   water  → Manual tap counter (glasses)
@@ -17,13 +20,19 @@ import { useMotionTracker } from './useMotionTracker';
 import { SensorType } from '@/features/tasks/types';
 
 // ── Keyword maps ──────────────────────────────────────────────────────────────
-const STEP_KEYWORDS   = ['step', 'walk', 'run', 'jog', 'hike', 'march', 'stride'];
-const TIMER_KEYWORDS  = ['minute', 'min', 'hour', 'meditat', 'read', 'study', 'focus', 'work', 'practice', 'stretch', 'yoga', 'plank'];
+const DISTANCE_KEYWORDS = ['km', 'kilometer', 'kilometre', 'mile', 'distance', 'ride', 'cycle'];
+const ACTIVE_KEYWORDS = ['active', 'movement', 'move', 'workout', 'exercise'];
+const HR_KEYWORDS = ['heart rate', 'heart-rate', 'bpm', 'zone 2', 'zone 3', 'zone 4', 'cardio zone'];
+const STEP_KEYWORDS   = ['step', 'walk', 'march', 'stride'];
+const TIMER_KEYWORDS  = ['minute', 'min', 'hour', 'meditat', 'read', 'study', 'focus', 'work', 'practice', 'stretch', 'yoga', 'plank', 'cook', 'meal', 'prep', 'clean', 'laundry', 'dishes', 'organize', 'tidy'];
 const REPS_KEYWORDS   = ['pushup', 'push-up', 'pullup', 'pull-up', 'squat', 'situp', 'sit-up', 'rep', 'curl', 'press', 'lunge', 'burpee', 'crunch'];
 const WATER_KEYWORDS  = ['water', 'glass', 'drink', 'hydrat', 'litre', 'liter', 'ml', 'oz'];
 
 export function detectSensorType(title: string, description?: string): SensorType {
   const text = `${title} ${description ?? ''}`.toLowerCase();
+  if (DISTANCE_KEYWORDS.some((k) => text.includes(k))) return 'distance';
+  if (HR_KEYWORDS.some((k) => text.includes(k))) return 'heart_rate';
+  if (ACTIVE_KEYWORDS.some((k) => text.includes(k))) return 'active';
   if (STEP_KEYWORDS.some((k)  => text.includes(k))) return 'steps';
   if (WATER_KEYWORDS.some((k) => text.includes(k))) return 'water';
   if (REPS_KEYWORDS.some((k)  => text.includes(k))) return 'reps';
@@ -34,7 +43,7 @@ export function detectSensorType(title: string, description?: string): SensorTyp
 export function detectTarget(title: string, description?: string): number | undefined {
   const text = `${title} ${description ?? ''}`;
   // Match patterns like "10000 steps", "8 glasses", "30 minutes", "100 pushups"
-  const match = text.match(/(\d[\d,]*)\s*(step|walk|glass|min|rep|pushup|squat|ml|litre|liter|km|k\b)/i);
+  const match = text.match(/(\d[\d,]*)\s*(step|walk|glass|min|rep|pushup|squat|ml|litre|liter|km|mile|bpm|k\b)/i);
   if (match) {
     const num = parseInt(match[1].replace(/,/g, ''));
     return isNaN(num) ? undefined : num;
@@ -45,6 +54,9 @@ export function detectTarget(title: string, description?: string): number | unde
 export function sensorLabel(type: SensorType): string {
   switch (type) {
     case 'steps': return 'steps';
+    case 'active': return 'min active';
+    case 'distance': return 'km';
+    case 'heart_rate': return 'bpm';
     case 'timer': return 'min';
     case 'reps':  return 'reps';
     case 'water': return 'glasses';
@@ -55,6 +67,9 @@ export function sensorLabel(type: SensorType): string {
 export function sensorIcon(type: SensorType): string {
   switch (type) {
     case 'steps': return 'walk-outline';
+    case 'active': return 'pulse-outline';
+    case 'distance': return 'navigate-outline';
+    case 'heart_rate': return 'heart-outline';
     case 'timer': return 'timer-outline';
     case 'reps':  return 'barbell-outline';
     case 'water': return 'water-outline';

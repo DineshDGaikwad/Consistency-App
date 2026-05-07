@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '@/store/ThemeContext';
 import ScreenWrapper from '@/components/ScreenWrapper';
 import { tasksApi } from '@/features/tasks/api';
+import { ROUTINE_BUNDLES } from '@/features/tasks/routines';
 import { font, spacing, radius } from '@/constants/theme';
 
 type Tab = 'tasks' | 'habits' | 'events' | 'users';
@@ -78,12 +79,29 @@ export default function SearchScreen() {
             <Ionicons name="search-outline" size={48} color={colors.textDim} />
             <Text style={[s.emptyTitle, { color: colors.text }]}>Search everything</Text>
             <Text style={[s.emptySub, { color: colors.textMuted }]}>Tasks, habits, events, and people — all in one place</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.quickRow}>
+              {ROUTINE_BUNDLES.slice(0, 4).map((bundle) => (
+                <TouchableOpacity key={bundle.id} style={[s.quickCard, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => nav.navigate('Create', { bundleId: bundle.id })}>
+                  <Ionicons name={bundle.icon as any} size={16} color={bundle.accent} />
+                  <Text style={[s.quickTitle, { color: colors.text }]}>{bundle.label}</Text>
+                  <Text style={[s.quickSub, { color: colors.textMuted }]}>{bundle.tasks.length} linked tasks</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
           </View>
         ) : (
           <>
+            <TouchableOpacity style={[s.createFromQuery, { backgroundColor: colors.primaryWash, borderColor: colors.primary + '30' }]} onPress={() => nav.navigate('Create', { template: { title: q, difficulty: 2, estimated_minutes: 15, schedule_type: 'daily' } })}>
+              <Ionicons name="add-circle-outline" size={18} color={colors.primary} />
+              <View style={{ flex: 1 }}>
+                <Text style={[s.resultTitle, { color: colors.text }]}>Create a mission from "{q}"</Text>
+                <Text style={[s.resultSub, { color: colors.textMuted }]}>Quick capture this idea before it disappears.</Text>
+              </View>
+            </TouchableOpacity>
+
             {/* Tasks */}
             {tab === 'tasks' && (data?.tasks ?? []).map((t: any) => (
-              <View key={t.id} style={[s.resultRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <TouchableOpacity key={t.id} style={[s.resultRow, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => nav.navigate('FocusMode', { task: t })}>
                 <View style={[s.resultIcon, { backgroundColor: colors.primary + '18' }]}>
                   <Ionicons name="checkmark-circle-outline" size={18} color={colors.primary} />
                 </View>
@@ -91,7 +109,7 @@ export default function SearchScreen() {
                   <Text style={[s.resultTitle, { color: colors.text }]}>{t.title}</Text>
                   <Text style={[s.resultSub, { color: colors.textMuted }]}>Difficulty {t.difficulty} • {t.schedule_type}</Text>
                 </View>
-              </View>
+              </TouchableOpacity>
             ))}
 
             {/* Habits */}
@@ -169,6 +187,12 @@ const s = StyleSheet.create({
   empty:      { alignItems: 'center', paddingVertical: spacing.xxl, gap: spacing.md },
   emptyTitle: { fontSize: font.xl, fontWeight: '800' },
   emptySub:   { fontSize: font.sm, textAlign: 'center', maxWidth: 260 },
+  quickRow: { gap: 10, paddingTop: spacing.md },
+  quickCard: { minWidth: 150, borderWidth: 1, borderRadius: radius.xl, padding: spacing.md, gap: 6 },
+  quickTitle: { fontSize: font.sm, fontWeight: '700' },
+  quickSub: { fontSize: font.xs },
+
+  createFromQuery: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.xl, borderWidth: 1, padding: spacing.md, marginBottom: spacing.md },
 
   resultRow:  { flexDirection: 'row', alignItems: 'center', borderRadius: radius.xl, borderWidth: 1, padding: spacing.md, marginBottom: 8, gap: 12 },
   resultIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
