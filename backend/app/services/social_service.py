@@ -3,9 +3,9 @@ from sqlalchemy import and_, or_, desc
 from typing import List, Optional
 from datetime import datetime
 from app.models.social import (
-    Connection, ConnectionStatus, Group, GroupMember, GroupRole,
-    GroupChallenge, ChallengeParticipant, ActivityFeed
+    Connection, ConnectionStatus, ChallengeParticipant, ActivityFeed
 )
+from app.models.models import Group, GroupMember, GroupChallenge
 from app.models.models import User, UserStats, Streak
 from app.schemas.social import (
     ConnectionRequest, GroupCreate, GroupUpdate, ChallengeCreate, LeaderboardEntry
@@ -155,9 +155,8 @@ class SocialService:
         group = Group(
             name=group_data.name,
             description=group_data.description,
-            is_private=group_data.is_private,
+            is_public=not getattr(group_data, 'is_private', False),
             created_by=user_id,
-            member_count=1
         )
         db.add(group)
         db.flush()
@@ -165,7 +164,7 @@ class SocialService:
         member = GroupMember(
             group_id=group.id,
             user_id=user_id,
-            role=GroupRole.ADMIN
+            role="admin"
         )
         db.add(member)
         db.commit()
@@ -207,7 +206,7 @@ class SocialService:
                 detail="Group not found"
             )
         
-        if group.is_private:
+        if not group.is_public:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Cannot join private group"
@@ -227,11 +226,9 @@ class SocialService:
         member = GroupMember(
             group_id=group_id,
             user_id=user_id,
-            role=GroupRole.MEMBER
+            role="member"
         )
         db.add(member)
-        
-        group.member_count += 1
         db.commit()
         db.refresh(member)
         
@@ -257,11 +254,17 @@ class SocialService:
             )
         
         group = db.query(Group).filter(Group.id == group_id).first()
-        if member.role == GroupRole.ADMIN and group.member_count == 1:
+        admin_count = db.query(GroupMember).filter(
+            GroupMember.group_id == group_id,
+            GroupMember.role == "admin"
+        ).count()
+        total_count = db.query(GroupMember).filter(
+            GroupMember.group_id == group_id
+        ).count()
+        if member.role == "admin" and total_count == 1:
             db.delete(group)
         else:
             db.delete(member)
-            group.member_count -= 1
         
         db.commit()
         return {"message": "Left group"}

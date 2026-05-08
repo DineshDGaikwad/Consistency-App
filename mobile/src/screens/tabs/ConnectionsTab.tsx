@@ -72,7 +72,8 @@ export function ConnectionsTab() {
   };
 
   const renderConnection = ({ item }: { item: Connection }) => {
-    const user = item.user_id === item.connected_user_id ? item.user : item.connected_user;
+    // Show the OTHER user — not the current user
+    const user = item.connected_user;
 
     return (
       <Surface layer="bg1" rounded="lg" border style={s.card}>

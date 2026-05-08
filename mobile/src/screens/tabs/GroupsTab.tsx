@@ -32,7 +32,7 @@ export function GroupsTab() {
           <View style={{ flex: 1 }}>
             <View style={s.titleRow}>
               <CText variant="body">{item.name}</CText>
-              {item.is_private && (
+              {!item.is_public && (
                 <Ionicons name="lock-closed" size={14} color={colors.textMuted} />
               )}
             </View>
@@ -41,12 +41,6 @@ export function GroupsTab() {
                 {item.description}
               </CText>
             )}
-            <View style={s.meta}>
-              <View style={s.metaItem}>
-                <Ionicons name="people-outline" size={14} color={colors.textMuted} />
-                <CText variant="micro" tone="muted">{item.member_count} members</CText>
-              </View>
-            </View>
           </View>
         </View>
         {!isMember && (

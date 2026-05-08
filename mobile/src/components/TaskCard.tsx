@@ -69,7 +69,7 @@ export const TaskCard = memo(function TaskCard({ task, onComplete, onSkip, disab
           </CText>
         ) : null}
 
-        {/* Sensor tracking widget — shown for steps/timer/reps/water tasks */}
+        {/* Sensor tracking widget */}
         {hasSensor && (
           <SensorProgress
             sensorType={task.sensor_type!}
@@ -81,15 +81,26 @@ export const TaskCard = memo(function TaskCard({ task, onComplete, onSkip, disab
         )}
 
         <View style={s.actions}>
-          <TouchableOpacity
-            style={[s.btn, { backgroundColor: colors.success }]}
-            onPress={() => onComplete(task.id)}
-            disabled={disabled}
-          >
-            <Ionicons name="checkmark" size={18} color="#fff" />
-            <CText variant="micro" style={{ color: '#fff' }}>Done</CText>
-          </TouchableOpacity>
-          
+          {/* For sensor tasks: show smaller manual override; for manual tasks: show full Done button */}
+          {hasSensor ? (
+            <TouchableOpacity
+              style={[s.btn, s.btnOutline, { borderColor: colors.strokeSubtle, backgroundColor: colors.bg2 }]}
+              onPress={() => onComplete(task.id)}
+              disabled={disabled}
+            >
+              <Ionicons name="checkmark-done" size={16} color={colors.textSub} />
+              <CText variant="micro" tone="sub">Mark done</CText>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[s.btn, { backgroundColor: colors.success }]}
+              onPress={() => onComplete(task.id)}
+              disabled={disabled}
+            >
+              <Ionicons name="checkmark" size={18} color="#fff" />
+              <CText variant="micro" style={{ color: '#fff' }}>Done</CText>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={[s.btn, { backgroundColor: colors.bg2 }]}
             onPress={() => onSkip(task.id)}
@@ -116,4 +127,5 @@ const s = StyleSheet.create({
   title: { marginTop: spacing[1] },
   actions: { flexDirection: 'row', gap: spacing[2], marginTop: spacing[3] },
   btn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: radius.md },
+  btnOutline: { borderWidth: 1 },
 });

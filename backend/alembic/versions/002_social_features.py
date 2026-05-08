@@ -16,13 +16,21 @@ branch_labels = None
 depends_on = None
 
 
+def _create_table_if_not_exists(name, *args, **kwargs):
+    from sqlalchemy import inspect
+    from alembic import op as _op
+    bind = _op.get_bind()
+    if not inspect(bind).has_table(name):
+        _op.create_table(name, *args, **kwargs)
+
+
 def upgrade():
     # Create connections table
     op.create_table(
         'connections',
-        sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('user_id', sa.Integer(), nullable=False),
-        sa.Column('connected_user_id', sa.Integer(), nullable=False),
+        sa.Column('id', sa.BigInteger(), nullable=False),
+        sa.Column('user_id', sa.BigInteger(), nullable=False),
+        sa.Column('connected_user_id', sa.BigInteger(), nullable=False),
         sa.Column('status', sa.Enum('pending', 'accepted', 'rejected', 'blocked', name='connectionstatus'), nullable=False),
         sa.Column('created_at', sa.DateTime(), nullable=False),
         sa.Column('accepted_at', sa.DateTime(), nullable=True),
@@ -31,15 +39,15 @@ def upgrade():
         sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_connections_id'), 'connections', ['id'], unique=False)
-    
+
     # Create groups table
     op.create_table(
         'groups',
-        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('id', sa.BigInteger(), nullable=False),
         sa.Column('name', sa.String(length=100), nullable=False),
         sa.Column('description', sa.Text(), nullable=True),
         sa.Column('avatar_url', sa.String(length=500), nullable=True),
-        sa.Column('created_by', sa.Integer(), nullable=False),
+        sa.Column('created_by', sa.BigInteger(), nullable=False),
         sa.Column('is_private', sa.Boolean(), nullable=False),
         sa.Column('member_count', sa.Integer(), nullable=False),
         sa.Column('created_at', sa.DateTime(), nullable=False),
@@ -48,13 +56,13 @@ def upgrade():
         sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_groups_id'), 'groups', ['id'], unique=False)
-    
+
     # Create group_members table
     op.create_table(
         'group_members',
-        sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('group_id', sa.Integer(), nullable=False),
-        sa.Column('user_id', sa.Integer(), nullable=False),
+        sa.Column('id', sa.BigInteger(), nullable=False),
+        sa.Column('group_id', sa.BigInteger(), nullable=False),
+        sa.Column('user_id', sa.BigInteger(), nullable=False),
         sa.Column('role', sa.Enum('admin', 'moderator', 'member', name='grouprole'), nullable=False),
         sa.Column('joined_at', sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(['group_id'], ['groups.id'], ),
@@ -62,17 +70,17 @@ def upgrade():
         sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_group_members_id'), 'group_members', ['id'], unique=False)
-    
+
     # Create group_challenges table
     op.create_table(
         'group_challenges',
-        sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('group_id', sa.Integer(), nullable=False),
+        sa.Column('id', sa.BigInteger(), nullable=False),
+        sa.Column('group_id', sa.BigInteger(), nullable=False),
         sa.Column('title', sa.String(length=200), nullable=False),
         sa.Column('description', sa.Text(), nullable=True),
         sa.Column('goal_type', sa.String(length=50), nullable=False),
         sa.Column('goal_value', sa.Integer(), nullable=False),
-        sa.Column('created_by', sa.Integer(), nullable=False),
+        sa.Column('created_by', sa.BigInteger(), nullable=False),
         sa.Column('start_date', sa.DateTime(), nullable=False),
         sa.Column('end_date', sa.DateTime(), nullable=False),
         sa.Column('participant_count', sa.Integer(), nullable=False),
@@ -82,13 +90,13 @@ def upgrade():
         sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_group_challenges_id'), 'group_challenges', ['id'], unique=False)
-    
+
     # Create challenge_participants table
     op.create_table(
         'challenge_participants',
-        sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('challenge_id', sa.Integer(), nullable=False),
-        sa.Column('user_id', sa.Integer(), nullable=False),
+        sa.Column('id', sa.BigInteger(), nullable=False),
+        sa.Column('challenge_id', sa.BigInteger(), nullable=False),
+        sa.Column('user_id', sa.BigInteger(), nullable=False),
         sa.Column('progress', sa.Integer(), nullable=False),
         sa.Column('completed', sa.Boolean(), nullable=False),
         sa.Column('joined_at', sa.DateTime(), nullable=False),
@@ -98,12 +106,12 @@ def upgrade():
         sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_challenge_participants_id'), 'challenge_participants', ['id'], unique=False)
-    
+
     # Create activity_feed table
     op.create_table(
         'activity_feed',
-        sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('user_id', sa.Integer(), nullable=False),
+        sa.Column('id', sa.BigInteger(), nullable=False),
+        sa.Column('user_id', sa.BigInteger(), nullable=False),
         sa.Column('activity_type', sa.String(length=50), nullable=False),
         sa.Column('data', sa.Text(), nullable=True),
         sa.Column('visibility', sa.String(length=20), nullable=False),

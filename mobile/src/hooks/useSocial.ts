@@ -105,6 +105,7 @@ export function useConnections(status?: string) {
       const { data } = await api.get<Connection[]>(`/social/connections${params}`);
       return data;
     },
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -177,6 +178,7 @@ export function useLeaderboard() {
       const { data } = await api.get<LeaderboardEntry[]>('/social/leaderboard');
       return data;
     },
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -187,6 +189,7 @@ export function useFeed() {
       const { data } = await api.get<ActivityFeedItem[]>('/social/feed');
       return data;
     },
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -197,6 +200,7 @@ export function useGroups() {
       const { data } = await api.get<Group[]>('/groups/');
       return data;
     },
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -207,6 +211,7 @@ export function useDiscoverGroups() {
       const { data } = await api.get<Group[]>('/groups/discover');
       return data;
     },
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -218,6 +223,7 @@ export function useGroupDetail(groupId: number) {
       return data;
     },
     enabled: !!groupId,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -229,6 +235,7 @@ export function useGroupMembers(groupId: number) {
       return data;
     },
     enabled: !!groupId,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -240,6 +247,7 @@ export function useGroupChallenges(groupId: number) {
       return data;
     },
     enabled: !!groupId,
+    staleTime: 1000 * 60 * 5,
   });
 }
 

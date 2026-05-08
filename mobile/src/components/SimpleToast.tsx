@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { View, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/store/ThemeContext';
 import { spacing, radius } from '@/constants/theme';
 
@@ -13,6 +14,7 @@ type Props = {
 
 export function SimpleToast({ message, type = 'success', duration = 2000, onDismiss }: Props) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     const timer = setTimeout(onDismiss, duration);
@@ -23,7 +25,7 @@ export function SimpleToast({ message, type = 'success', duration = 2000, onDism
   const bgColor = type === 'success' ? colors.success : type === 'error' ? colors.error : colors.primary;
 
   return (
-    <View style={[s.container, { backgroundColor: bgColor }]}>
+    <View style={[s.container, { backgroundColor: bgColor, top: insets.top + 12 }]}>
       <Ionicons name={iconName} size={20} color="#fff" />
       <Text style={s.text}>{message}</Text>
     </View>
@@ -33,7 +35,6 @@ export function SimpleToast({ message, type = 'success', duration = 2000, onDism
 const s = StyleSheet.create({
   container: {
     position: 'absolute',
-    top: 60,
     left: 20,
     right: 20,
     flexDirection: 'row',

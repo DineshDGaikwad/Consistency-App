@@ -36,6 +36,7 @@ class UserOut(BaseModel):
     id: int
     email: str
     name: Optional[str]
+    goal: Optional[str] = None
     is_onboarded: bool = False
     email_verified: bool = False
     created_at: Optional[datetime] = None
@@ -286,6 +287,8 @@ class UserProfile(BaseModel):
     name: Optional[str]
     goal: Optional[str]
     timezone: str
+    is_onboarded: bool = False
+    email_verified: bool = False
     created_at: datetime
     model_config = {"from_attributes": True}
 

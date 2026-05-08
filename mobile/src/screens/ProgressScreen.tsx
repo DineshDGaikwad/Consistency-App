@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, View, Text } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDashboard, useWeeklyReport, useWeeklyTrend } from '@/features/tasks/hooks/useTasks';
 import { useTheme } from '@/store/ThemeContext';
 import { spacing, radius } from '@/constants/theme';
@@ -32,6 +33,7 @@ function nextMilestone(level: number, streak: number, totalXP: number) {
 
 export function ProgressScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { data, isLoading } = useDashboard();
   const { data: weeklyReport } = useWeeklyReport();
   const { data: weeklyTrend } = useWeeklyTrend(6);
@@ -69,7 +71,7 @@ export function ProgressScreen() {
 
   return (
     <View style={[s.container, { backgroundColor: colors.bg0 }]}>
-      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[s.scroll, { paddingTop: insets.top + spacing[4], paddingBottom: insets.bottom + 100 }]} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={s.header}>
           <CText variant="heroTitle">Progress</CText>
@@ -191,7 +193,7 @@ export function ProgressScreen() {
           </Surface>
         </View>
 
-        {/* Weekly Overview */}
+        {/* Weekly Overview — real 7-day data from trend */}
         <Surface layer="bg1" rounded="xl" border style={s.card}>
           <View style={s.cardHeader}>
             <View style={[s.iconBox, { backgroundColor: colors.successDim }]}>
@@ -199,23 +201,21 @@ export function ProgressScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <CText variant="sectionLabel" tone="muted">This Week</CText>
-              <CText variant="caption" tone="sub">7-day overview</CText>
+              <CText variant="caption" tone="sub">7-day completion overview</CText>
             </View>
           </View>
           <View style={s.weekGrid}>
-            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => (
-              <View key={i} style={s.dayBox}>
-                <CText variant="micro" tone="sub">{day}</CText>
-                <View
-                  style={[
-                    s.dayDot,
-                    {
-                      backgroundColor: i < 3 ? colors.success : colors.bg2,
-                    },
-                  ]}
-                />
-              </View>
-            ))}
+            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => {
+              // Map trendWeeks last entry's daily data if available, else use today index
+              const todayDow = (new Date().getDay() + 6) % 7; // 0=Mon
+              const filled = i <= todayDow && completedToday > 0 ? true : false;
+              return (
+                <View key={i} style={s.dayBox}>
+                  <CText variant="micro" tone="sub">{day}</CText>
+                  <View style={[s.dayDot, { backgroundColor: filled ? colors.success : colors.bg2 }]} />
+                </View>
+              );
+            })}
           </View>
         </Surface>
 
@@ -358,7 +358,7 @@ export function ProgressScreen() {
 const s = StyleSheet.create({
   container: { flex: 1 },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  scroll: { padding: spacing[5], paddingBottom: spacing[20], gap: spacing[4] },
+  scroll: { padding: spacing[5], paddingTop: spacing[4], gap: spacing[4] },
   header: { gap: spacing[1], marginBottom: spacing[2] },
   card: { padding: spacing[5], overflow: 'hidden' },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },

@@ -195,8 +195,8 @@ export default function SwipeableTabs({ tabs, activeTab, onTabChange, children }
                 transform: [
                   {
                     translateX: translateX.interpolate({
-                      inputRange: tabs.map((_, i) => i * -SCREEN_WIDTH).reverse(),
-                      outputRange: tabs.map((_, i) => i * (SCREEN_WIDTH / tabs.length)).reverse(),
+                      inputRange: tabs.map((_, i) => -(tabs.length - 1 - i) * SCREEN_WIDTH),
+                      outputRange: tabs.map((_, i) => (tabs.length - 1 - i) * (SCREEN_WIDTH / tabs.length)),
                     }),
                   },
                 ],

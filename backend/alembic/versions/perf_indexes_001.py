@@ -16,47 +16,38 @@ branch_labels = None
 depends_on = None
 
 
+def _try_create_index(name, table, columns):
+    try:
+        op.create_index(name, table, columns)
+    except Exception:
+        pass
+
+
 def upgrade():
-    # Tasks table indexes
-    op.create_index('idx_tasks_user_status', 'tasks', ['user_id', 'status'])
-    op.create_index('idx_tasks_user_created', 'tasks', ['user_id', 'created_at'])
-    op.create_index('idx_tasks_due_date', 'tasks', ['due_date'])
-    op.create_index('idx_tasks_category', 'tasks', ['category'])
-    
-    # Completions table indexes
-    op.create_index('idx_completions_user_date', 'completions', ['user_id', 'completed_at'])
-    op.create_index('idx_completions_task_date', 'completions', ['task_id', 'completed_at'])
-    
-    # Streaks table indexes
-    op.create_index('idx_streaks_user_active', 'streaks', ['user_id', 'is_active'])
-    op.create_index('idx_streaks_current_length', 'streaks', ['current_length'])
-    
-    # User stats indexes
-    op.create_index('idx_user_stats_level', 'user_stats', ['level'])
-    op.create_index('idx_user_stats_xp', 'user_stats', ['total_xp'])
-    
-    # Social features indexes
-    op.create_index('idx_connections_user1', 'connections', ['user_id_1'])
-    op.create_index('idx_connections_user2', 'connections', ['user_id_2'])
-    op.create_index('idx_connections_status', 'connections', ['status'])
-    
-    op.create_index('idx_group_members_group', 'group_members', ['group_id'])
-    op.create_index('idx_group_members_user', 'group_members', ['user_id'])
-    op.create_index('idx_group_members_role', 'group_members', ['role'])
-    
-    op.create_index('idx_group_messages_group_created', 'group_messages', ['group_id', 'created_at'])
-    op.create_index('idx_group_messages_sender', 'group_messages', ['sender_id'])
-    
-    op.create_index('idx_group_challenges_group_status', 'group_challenges', ['group_id', 'status'])
-    op.create_index('idx_group_challenges_end_date', 'group_challenges', ['end_date'])
-    
-    # Notifications indexes
-    op.create_index('idx_notifications_user_read', 'notifications', ['user_id', 'is_read'])
-    op.create_index('idx_notifications_created', 'notifications', ['created_at'])
-    
-    # Behavior scores indexes
-    op.create_index('idx_behavior_scores_user_date', 'behavior_scores', ['user_id', 'date'])
-    op.create_index('idx_behavior_scores_consistency', 'behavior_scores', ['consistency_index'])
+    _try_create_index('idx_tasks_user_status', 'tasks', ['user_id', 'status'])
+    _try_create_index('idx_tasks_user_created', 'tasks', ['user_id', 'created_at'])
+    _try_create_index('idx_tasks_due_date', 'tasks', ['due_date'])
+    _try_create_index('idx_tasks_category', 'tasks', ['category'])
+    _try_create_index('idx_completions_user_date', 'completions', ['user_id', 'completed_at'])
+    _try_create_index('idx_completions_task_date', 'completions', ['task_id', 'completed_at'])
+    _try_create_index('idx_streaks_user_active', 'streaks', ['user_id', 'is_active'])
+    _try_create_index('idx_streaks_current_length', 'streaks', ['current_length'])
+    _try_create_index('idx_user_stats_level', 'user_stats', ['level'])
+    _try_create_index('idx_user_stats_xp', 'user_stats', ['total_xp'])
+    _try_create_index('idx_connections_user1', 'connections', ['user_id_1'])
+    _try_create_index('idx_connections_user2', 'connections', ['user_id_2'])
+    _try_create_index('idx_connections_status', 'connections', ['status'])
+    _try_create_index('idx_group_members_group', 'group_members', ['group_id'])
+    _try_create_index('idx_group_members_user', 'group_members', ['user_id'])
+    _try_create_index('idx_group_members_role', 'group_members', ['role'])
+    _try_create_index('idx_group_messages_group_created', 'group_messages', ['group_id', 'created_at'])
+    _try_create_index('idx_group_messages_sender', 'group_messages', ['sender_id'])
+    _try_create_index('idx_group_challenges_group_status', 'group_challenges', ['group_id', 'status'])
+    _try_create_index('idx_group_challenges_end_date', 'group_challenges', ['end_date'])
+    _try_create_index('idx_notifications_user_read', 'notifications', ['user_id', 'is_read'])
+    _try_create_index('idx_notifications_created', 'notifications', ['created_at'])
+    _try_create_index('idx_behavior_scores_user_date', 'behavior_scores', ['user_id', 'date'])
+    _try_create_index('idx_behavior_scores_consistency', 'behavior_scores', ['consistency_index'])
 
 
 def downgrade():

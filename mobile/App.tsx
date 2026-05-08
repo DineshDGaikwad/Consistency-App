@@ -18,12 +18,14 @@ import { useTheme } from '@/store/ThemeContext';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 2,
-      staleTime: 1000 * 60,
-      gcTime: 1000 * 60 * 10,
+      retry: 0,
+      staleTime: 1000 * 60 * 5,   // 5 min — no refetch on tab switch
+      gcTime: 1000 * 60 * 30,     // keep cache 30 min
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     },
     mutations: {
-      retry: 1,
+      retry: 0,
     },
   },
 });

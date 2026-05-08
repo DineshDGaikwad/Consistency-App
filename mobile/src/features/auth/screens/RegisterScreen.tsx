@@ -30,7 +30,8 @@ export default function RegisterScreen() {
       setAuth({ user: res.data.user, token: res.data.access_token, refresh_token: res.data.refresh_token });
     } catch (e: any) {
       if (e?.response?.data?.detail) {
-        setError(e.response.data.detail);
+        const detail = e.response.data.detail;
+        setError(Array.isArray(detail) ? detail.map((d: any) => d.msg).join(', ') : detail);
       } else if (e?.code === 'ECONNREFUSED' || e?.message?.includes('Network')) {
         setError('Cannot reach server. Check your WiFi and API URL.');
       } else {

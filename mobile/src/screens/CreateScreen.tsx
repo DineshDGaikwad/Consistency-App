@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/store/ThemeContext';
 import { useCreateTask } from '@/features/tasks/hooks/useTasks';
 import type { ScheduleType, SensorType, TaskCreate } from '@/features/tasks/types';
@@ -169,6 +170,7 @@ export function CreateScreen() {
   const nav = useNavigation<any>();
   const route = useRoute<any>();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const createTaskMutation = useCreateTask();
   const { mutate: createTask, isPending } = createTaskMutation;
 
@@ -328,7 +330,7 @@ export function CreateScreen() {
   return (
     <View style={[s.container, { backgroundColor: colors.bg0 }]}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[s.scroll, { paddingTop: insets.top + spacing[3], paddingBottom: insets.bottom + 100 }]}>
           <Surface layer="bg1" rounded="xl" border style={s.hero}>
             <LinearGradient colors={[colors.primaryWash, 'transparent']} style={StyleSheet.absoluteFill} />
             <CText variant="sectionLabel" tone="primary">New mission</CText>
@@ -737,7 +739,7 @@ export function CreateScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { paddingHorizontal: spacing[5], paddingTop: spacing[6], paddingBottom: spacing[20], gap: spacing[4] },
+  scroll: { paddingHorizontal: spacing[5], paddingTop: spacing[4], gap: spacing[4] },
   hero: { padding: spacing[5], overflow: 'hidden' },
   block: { padding: spacing[5], gap: spacing[2] },
   inputWrap: {

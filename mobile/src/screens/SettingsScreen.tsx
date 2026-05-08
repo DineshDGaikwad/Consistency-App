@@ -1,6 +1,7 @@
-import { ScrollView, View, StyleSheet, TouchableOpacity, Switch } from 'react-native';
+import { ScrollView, View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/store/ThemeContext';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -12,6 +13,7 @@ import type { ThemeMode } from '@/store/ThemeContext';
 export default function SettingsScreen() {
   const nav = useNavigation<any>();
   const { colors, mode, setMode } = useTheme();
+  const insets = useSafeAreaInsets();
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
 
@@ -29,7 +31,7 @@ export default function SettingsScreen() {
   return (
     <View style={[s.container, { backgroundColor: colors.bg0 }]}>
       {/* Header */}
-      <View style={[s.header, { borderBottomColor: colors.strokeSubtle }]}>
+      <View style={[s.header, { borderBottomColor: colors.strokeSubtle, paddingTop: insets.top + spacing[2] }]}>
         <TouchableOpacity onPress={() => nav.goBack()} style={s.back}>
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
@@ -127,7 +129,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing[4],
-    paddingTop: 56,
     paddingBottom: spacing[4],
     borderBottomWidth: 0.5,
   },

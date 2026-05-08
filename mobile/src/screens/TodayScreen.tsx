@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDashboard, useCompleteTask } from '@/features/tasks/hooks/useTasks';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useSessionUIStore } from '@/store/useSessionUIStore';
@@ -38,6 +39,7 @@ function tierName(difficulty: number) {
 export function TodayScreen() {
   const nav = useNavigation<any>();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const { data, isLoading, refetch } = useDashboard();
   const { mutate: complete, isPending, variables } = useCompleteTask();
@@ -129,11 +131,11 @@ export function TodayScreen() {
         sections={sections}
         keyExtractor={(item) => String(item.id)}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={s.list}
+        contentContainerStyle={[s.list, { paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         ListHeaderComponent={
-          <View style={{ paddingTop: spacing[6], gap: spacing[4] }}>
+          <View style={{ paddingTop: insets.top + spacing[3], gap: spacing[4] }}>
             {/* Header */}
             <View style={s.headerRow}>
               <View style={{ flex: 1 }}>
@@ -423,7 +425,7 @@ export function TodayScreen() {
 const s = StyleSheet.create({
   container: { flex: 1 },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  list: { paddingHorizontal: spacing[5], paddingBottom: spacing[20] },
+  list: { paddingHorizontal: spacing[5] },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
   searchBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1 },
   hero: { padding: spacing[5], overflow: 'hidden' },

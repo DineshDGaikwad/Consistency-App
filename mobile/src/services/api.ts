@@ -12,7 +12,7 @@ if (__DEV__) console.log('[API] Base URL:', API_URL);
 
 export const api = axios.create({
   baseURL: API_URL,
-  timeout: 10000,
+  timeout: 5000,
 });
 
 // ─── Request interceptor — attach access token ────────────────────────────────
