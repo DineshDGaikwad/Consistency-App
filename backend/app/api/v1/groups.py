@@ -49,7 +49,7 @@ def get_group(
     db: Session = Depends(get_db)
 ):
     """Get group details"""
-    from app.models.social import Group
+    from app.models.models import Group
     group = db.query(Group).filter(Group.id == group_id).first()
     if not group:
         raise HTTPException(
@@ -86,7 +86,7 @@ def get_group_members(
     db: Session = Depends(get_db)
 ):
     """Get group members"""
-    from app.models.social import GroupMember
+    from app.models.models import GroupMember
     return db.query(GroupMember).filter(GroupMember.group_id == group_id).all()
 
 
@@ -108,7 +108,7 @@ def get_group_challenges(
     db: Session = Depends(get_db)
 ):
     """Get group challenges"""
-    from app.models.social import GroupChallenge
+    from app.models.models import GroupChallenge
     return db.query(GroupChallenge).filter(GroupChallenge.group_id == group_id).all()
 
 

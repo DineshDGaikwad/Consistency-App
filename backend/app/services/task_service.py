@@ -4,7 +4,7 @@ from typing import List, Optional
 from sqlalchemy.orm import Session, joinedload
 from fastapi import HTTPException
 
-from app.models.models import Task, TaskCompletion, Streak, UserStats, ActivityLog, BehaviorScore
+from app.models.models import Task, TaskCompletion, Streak, UserStats, ActivityLog, BehaviorScore, UserProfile
 from app.schemas.schemas import (
     TaskCreate, TaskUpdate, TaskOut, DashboardOut,
     CompleteTaskRequest, CompleteTaskOut, PaginatedTasks, AIInsight
@@ -54,9 +54,7 @@ def get_user_tasks(
         data = json.loads(cached)
         return PaginatedTasks(**data)
 
-    query = db.query(Task).options(
-        joinedload(Task.completions)
-    ).filter(
+    query = db.query(Task).filter(
         Task.user_id == user_id,
         Task.is_active == True,
         Task.deleted_at == None
@@ -167,6 +165,7 @@ def complete_task(
             streak.recovery_expires_at = datetime.utcnow() + timedelta(hours=24)
             streak.current_streak = 1
     streak.last_completed_date = today
+    streak.total_streak_days = (streak.total_streak_days or 0) + 1
 
     # Compute consistency index
     db.flush()
@@ -406,11 +405,11 @@ def _check_personal_records(user_id: int, task_id: int, duration: Optional[int],
     if duration and duration > 0:
         _upsert_pr("fastest_completion", float(duration))
 
-    # Most completions this week
+    # Most completions this week — +1 because current completion not yet committed
     week_start = datetime.utcnow() - timedelta(days=7)
     week_count = db.query(TaskCompletion).filter(
         TaskCompletion.user_id == user_id,
         TaskCompletion.task_id == task_id,
         TaskCompletion.completed_at >= week_start,
-    ).count()
+    ).count() + 1
     _upsert_pr("most_completions_week", float(week_count))

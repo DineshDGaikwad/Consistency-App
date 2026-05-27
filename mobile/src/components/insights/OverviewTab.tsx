@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Animated, TouchableOpacity } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -7,22 +7,59 @@ import { useTheme } from '../../store/ThemeContext';
 import Card from '../Card';
 import { font, spacing, radius, gradients, shadow } from '../../constants/theme';
 
-export default function OverviewTab({ dashboard, isLoading }: any) {
+type DashboardData = {
+  stats?: {
+    level?: number;
+    current_streak?: number;
+    total_xp?: number;
+    coins?: number;
+    consistency_index?: number;
+    [key: string]: any;
+  };
+  ai_insights?: string[];
+  today_stats?: {
+    completed: number;
+    total: number;
+  };
+  week_delta?: {
+    completions: number;
+    ci_delta: number;
+  };
+  [key: string]: any;
+};
+
+interface OverviewTabProps {
+  dashboard?: DashboardData;
+  isLoading: boolean;
+  error?: Error;
+}
+
+export default function OverviewTab({ dashboard, isLoading, error }: OverviewTabProps) {
   const { colors } = useTheme();
 
   if (isLoading) {
     return (
-      <View style={styles.loadingContainer}>
+      <View style={styles.loadingContainer} accessibilityLabel="Loading insights">
         <Ionicons name="hourglass-outline" size={48} color={colors.textDim} />
         <Text style={[styles.loadingText, { color: colors.textMuted }]}>Loading insights...</Text>
       </View>
     );
   }
 
-  const stats = dashboard?.stats || {};
-  const insights = dashboard?.ai_insights || [];
-  const todayStats = dashboard?.today_stats || { completed: 0, total: 0 };
-  const weekDelta = dashboard?.week_delta || { completions: 0, ci_delta: 0 };
+  if (error) {
+    return (
+      <View style={styles.errorContainer} accessibilityLabel="Error loading insights">
+        <Ionicons name="warning-outline" size={48} color={colors.error} />
+        <Text style={[styles.errorText, { color: colors.error }]}>Failed to load insights</Text>
+        <Text style={[styles.errorSubtext, { color: colors.textMuted }]}>Please try again later</Text>
+      </View>
+    );
+  }
+
+  const stats = useMemo(() => dashboard?.stats || {}, [dashboard?.stats]);
+  const insights = useMemo(() => dashboard?.ai_insights || [], [dashboard?.ai_insights]);
+  const todayStats = useMemo(() => dashboard?.today_stats || { completed: 0, total: 0 }, [dashboard?.today_stats]);
+  const weekDelta = useMemo(() => dashboard?.week_delta || { completions: 0, ci_delta: 0 }, [dashboard?.week_delta]);
 
   const level = stats.level || 1;
   const streak = stats.current_streak || 0;
@@ -39,7 +76,10 @@ export default function OverviewTab({ dashboard, isLoading }: any) {
       contentContainerStyle={styles.content}
     >
       {/* Hero Stats Card */}
-      <Card gradient={[colors.primary + '15', colors.primary + '05']} padding="lg" shadow="md" borderColor={colors.primary + '30'}>
+      <Card gradient={[colors.primary + '15', colors.primary + '05']} padding="lg" shadow="md" borderColor={colors.primary + '30'}
+        accessibilityLabel="Hero Stats"
+        accessibilityHint={`Level ${level}, ${coins} coins, ${todayStats.completed} of ${todayStats.total} tasks completed today`}
+      >
         <View style={styles.heroHeader}>
           <View>
             <Text style={[styles.heroLabel, { color: colors.textMuted }]}>YOUR LEVEL</Text>
@@ -80,7 +120,7 @@ export default function OverviewTab({ dashboard, isLoading }: any) {
       </Card>
 
       {/* Quick Stats Grid */}
-      <View style={styles.statsGrid}>
+      <View style={styles.statsGrid} accessibilityLabel="Quick Stats">
         {[
           { icon: 'flame', label: 'Streak', value: streak, unit: 'd', color: colors.primary, gradient: ['#ff6b35', '#ff3d00'] },
           { icon: 'flash', label: 'Total XP', value: xp, unit: '', color: colors.yellow, gradient: ['#fbbf24', '#f59e0b'] },
@@ -91,6 +131,8 @@ export default function OverviewTab({ dashboard, isLoading }: any) {
             key={index}
             style={[styles.statCard, { backgroundColor: colors.card, borderColor: stat.color + '25' }]}
             activeOpacity={0.7}
+            accessibilityLabel={`${stat.label}: ${stat.value}${stat.unit}`}
+            accessibilityRole="button"
             onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})}
           >
             <LinearGradient colors={[stat.color + '15', stat.color + '05']} style={StyleSheet.absoluteFill} />
@@ -106,7 +148,9 @@ export default function OverviewTab({ dashboard, isLoading }: any) {
       </View>
 
       {/* Consistency Index */}
-      <Card padding="lg" shadow="sm">
+      <Card padding="lg" shadow="sm" accessibilityLabel="Consistency Index"
+        accessibilityHint={`${ci}%, ${ci >= 80 ? 'Outstanding' : ci >= 50 ? 'Good Progress' : 'Keep Building'}`}
+      >
         <View style={styles.sectionHeader}>
           <View style={[styles.sectionIcon, { backgroundColor: colors.blue + '18' }]}>
             <Ionicons name="analytics" size={18} color={colors.blue} />
@@ -146,6 +190,8 @@ export default function OverviewTab({ dashboard, isLoading }: any) {
         shadow="sm"
         gradient={weekDelta.ci_delta >= 0 ? [colors.green + '12', colors.green + '04'] : [colors.red + '12', colors.red + '04']}
         borderColor={weekDelta.ci_delta >= 0 ? colors.green + '30' : colors.red + '30'}
+        accessibilityLabel="Week Over Week Progress"
+        accessibilityHint={`${weekDelta.completions >= 0 ? '+' : ''}${weekDelta.completions} completions, ${weekDelta.ci_delta >= 0 ? '+' : ''}${weekDelta.ci_delta}% CI delta`}
       >
         <View style={styles.sectionHeader}>
           <View style={[styles.sectionIcon, { backgroundColor: (weekDelta.ci_delta >= 0 ? colors.green : colors.red) + '18' }]}>
@@ -193,7 +239,9 @@ export default function OverviewTab({ dashboard, isLoading }: any) {
 
       {/* AI Insights */}
       {insights.length > 0 && (
-        <Card padding="lg" shadow="sm" gradient={[colors.purple + '12', colors.purple + '04']} borderColor={colors.purple + '30'}>
+        <Card padding="lg" shadow="sm" gradient={[colors.purple + '12', colors.purple + '04']} borderColor={colors.purple + '30'}
+          accessibilityLabel="AI Insights"
+        >
           <View style={styles.sectionHeader}>
             <View style={[styles.sectionIcon, { backgroundColor: colors.purple + '18' }]}>
               <Ionicons name="bulb" size={18} color={colors.purple} />
@@ -233,6 +281,22 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: font.md,
     fontWeight: '600',
+  },
+  errorContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    padding: spacing.xl,
+  },
+  errorText: {
+    fontSize: font.lg,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  errorSubtext: {
+    fontSize: font.sm,
+    textAlign: 'center',
   },
 
   // Hero Card

@@ -217,6 +217,7 @@ def focus_end(task_id: int, user: User = Depends(get_current_user), db: Session 
         stats = db.query(UserStats).filter(UserStats.user_id == user.id).first()
         if stats:
             stats.xp += bonus_xp
+            stats.level = max(1, stats.xp // 100)
 
     db.add(ActivityLog(
         user_id=user.id,

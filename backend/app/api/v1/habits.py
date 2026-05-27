@@ -41,6 +41,16 @@ def log_habit(habit_id: int, note: str = "", user: User = Depends(get_current_us
     habit = db.query(Habit).filter(Habit.id == habit_id, Habit.user_id == user.id).first()
     if not habit:
         raise HTTPException(status_code=404, detail="Habit not found")
+
+    # Prevent duplicate log on same day
+    today_start = datetime.combine(date.today(), datetime.min.time())
+    already_logged = db.query(HabitLog).filter(
+        HabitLog.habit_id == habit_id,
+        HabitLog.user_id == user.id,
+        HabitLog.logged_at >= today_start,
+    ).first()
+    if already_logged:
+        raise HTTPException(status_code=409, detail="Already logged today")
     log = HabitLog(habit_id=habit_id, user_id=user.id, note=note or None)
     db.add(log)
 

@@ -460,6 +460,17 @@ Estimated total time: **4–6 hours**
 | B5 | Challenge progress not updating | Open |
 | B6 | Leaderboard shows deleted users | Fixed |
 | B7 | Cache invalidation pattern matching not working | Open |
+| B8 | `joinedload(Task.completions)` crashes task list — relationship doesn't exist | Fixed (May 2026) |
+| B9 | `compute_consistency_index` used `total_completions` as streak score instead of `current_streak` | Fixed (May 2026) |
+| B10 | `total_streak_days` never incremented on task completion | Fixed (May 2026) |
+| B11 | `most_completions_week` personal record off-by-one | Fixed (May 2026) |
+| B12 | `/auth/me` crashed after `goal` removed from `User` model | Fixed (May 2026) |
+| B13 | Search `joinedload(User.stats/streak)` crashed — relationships don't exist | Fixed (May 2026) |
+| B14 | `focus_end` bonus XP added but level not recalculated | Fixed (May 2026) |
+| B15 | `groups.py` imported from deleted `app.models.social` file | Fixed (May 2026) |
+| B16 | Habit log allowed duplicate entries on same day | Fixed (May 2026) |
+| B17 | `reminder_hour` from onboarding collected but never stored | Fixed (May 2026) |
+| B18 | `goal` stored as plain string on `users` table — wrong table, wrong type | Fixed (May 2026) — moved to `user_profiles.goals` JSON array |
 
 ### Mobile
 
@@ -474,6 +485,11 @@ Estimated total time: **4–6 hours**
 | M7 | Steps task auto-complete fires twice if task re-renders mid-goal | Open |
 | M8 | Root tab edge-swipe needs real-device tuning after first implementation | Open |
 | M9 | Paid recurrence expiry fallback needs real-device + live-backend verification | Open |
+| M10 | Login screen crashed on initial render — FastAPI validation error object rendered as React child | Fixed (May 2026) |
+| M11 | Onboarding goal was single-select only — no multi-goal support | Fixed (May 2026) |
+| M12 | Onboarding task selection was skippable (0 tasks allowed) | Fixed (May 2026) |
+| M13 | Time picker was horizontal scroll of 24 chips — unusable UX | Fixed (May 2026) — replaced with wrap grid |
+| M14 | Mobile `.env` had wrong IP (`192.168.1.5`) — app couldn't reach backend | Fixed (May 2026) — updated to `192.168.1.8` |
 
 ---
 
@@ -515,7 +531,32 @@ Estimated total time: **4–6 hours**
 - Subscription screen refresh — renamed plans, recurrence badges, and upgrade entry points from Profile + Settings + Create
 - Social screen refreshed to use swipeable sub-tabs and a hero/header pattern consistent with the main tabs
 
-### Screen Consolidation (Duplicate Cleanup)
+**Quick Capture goal filtering (May 2026)**
+- Each `RoutineBundle` now has a `goals` array mapping it to relevant goal keys
+- `getBundlesForGoals(goals)` filters bundles to only show ones relevant to the user's selected goals
+- TodayScreen fetches user goals from `/auth/me` and passes them to `getBundlesForGoals`
+- Falls back to all bundles if user has no goals set
+- Fitness user sees: Morning Reset, Weekly Reset, Comeback Reset
+- Productivity/Learning user sees: Deep Work Stack, Home Reset, Weekly Reset, Comeback Reset
+
+### Home Screen Enhancements (May 2026)
+
+**Duplicates removed:**
+- Removed standalone `Routine bundles` horizontal scroll section — was showing the same `ROUTINE_BUNDLES` data already shown in `Quick Capture` chips. Now `Quick Capture` is the single source showing all bundles.
+- Removed `Longest` streak from Momentum Pulse tiles — already shown in the Stats Card above. Replaced with `Level` (unique, not shown elsewhere on home).
+
+**Improvements:**
+- Quick Actions expanded from 3 to 4 buttons: Stats, Friends, Focus, Profile. Layout changed to vertical icon+label columns to fit 4 evenly.
+- AI Coaching card now shows top 2 insights (priority-sorted) with priority icons instead of just 1 plain message.
+- Quick Capture chips now show all bundles (not just first 4) with accent-colored borders.
+
+**ProgressScreen:**
+- Removed duplicate Achievements section — achievements live exclusively on Profile screen.
+- Fixed fake day-dot week grid — was using `completedToday > 0` for all days up to today (misleading). Now uses real trend data from the last weekly analytics entry.
+
+**ProfileScreen:**
+- Fixed `user?.goal` (old removed field, always showed "Not set") — now fetches from `/auth/me` which returns `UserProfile.goals` JSON array.
+- Supports multi-goal display: single goal shows label, two goals shows "Get Fit + Learn More" format.
 
 The following old/duplicate screens were deleted during cleanup:
 
@@ -564,3 +605,36 @@ These can be re-added in Phase 2 when build stability is confirmed.
 - Account lockout after 5 failed login attempts (30-minute lockout)
 - Email verification endpoints
 - Secure token storage utilities (expo-secure-store)
+
+---
+
+### Full API & DB Audit (May 2026)
+
+**Database redesign — 38 tables (was 13)**
+- Removed `goal` from `users` — moved to new `user_profiles` table as `goals` JSON array
+- Added `user_profiles` table: `avatar_url`, `bio`, `date_of_birth`, `goals`, `reminder_hour`
+- Added `UniqueConstraint` on `follows`, `rivals`, `group_members`, `message_reactions`, `event_participants`
+- Added `is_deleted` soft delete to `messages` and `group_messages`
+- Changed `Payment.amount` and `Professional.hourly_rate` from `Float` to `Numeric(10,2)`
+- Added `total_streak_days`, `updated_at` to `streaks`
+- Added `badges` JSON and `created_at` to `user_stats`
+- Removed orphaned `task_schedules` table (never used)
+- `UserProfile` row now auto-created on every register alongside `Streak` and `UserStats`
+
+**9 backend API bugs fixed**
+- `task_service`: removed broken `joinedload(Task.completions)`
+- `task_service`: `total_streak_days` now incremented on every completion
+- `task_service`: `most_completions_week` off-by-one fixed
+- `ai_service`: consistency index now uses `Streak.current_streak` not `total_completions`
+- `auth /me`: rewrote to join `UserProfile` — returns `goals`, `reminder_hour`, `avatar_url`, `bio`
+- `stats search`: replaced broken `joinedload` with explicit `UserStats`/`Streak` queries
+- `ai focus_end`: level now recalculated after bonus XP
+- `groups`: fixed all imports from deleted `app.models.social` to `app.models.models`
+- `habits`: added 409 duplicate-log-today guard
+
+**5 mobile/onboarding fixes**
+- Login screen crash on validation error object rendered as React child
+- Onboarding goals changed to multi-select (min 1, max 2)
+- Onboarding task selection requires min 1
+- Time picker replaced with wrap grid (all 24 hours visible)
+- Mobile `.env` IP corrected to match local network

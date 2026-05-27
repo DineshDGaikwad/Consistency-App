@@ -5,13 +5,17 @@ from passlib.context import CryptContext
 from fastapi import HTTPException, status
 from app.core.config import settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")  # DEV: hashing disabled
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    # DEV MODE: storing plain password, re-enable hashing for production
+    # return pwd_context.hash(password)
+    return password
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+    # DEV MODE: plain comparison, re-enable bcrypt verify for production
+    # return pwd_context.verify(plain, hashed)
+    return plain == hashed
 
 def create_access_token(user_id: int) -> str:
     expire = datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)

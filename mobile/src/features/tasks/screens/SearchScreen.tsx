@@ -34,22 +34,27 @@ export default function SearchScreen() {
   return (
     <ScreenWrapper>
       {/* Search bar */}
-      <View style={[s.searchBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Ionicons name="search-outline" size={20} color={colors.textMuted} />
-        <TextInput
-          style={[s.input, { color: colors.text }]}
-          placeholder="Search tasks, habits, events, people..."
-          placeholderTextColor={colors.textMuted}
-          value={q}
-          onChangeText={setQ}
-          autoFocus
-          autoCapitalize="none"
-        />
-        {q.length > 0 && (
-          <TouchableOpacity onPress={() => setQ('')}>
-            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-          </TouchableOpacity>
-        )}
+      <View style={s.searchRow}>
+        <TouchableOpacity onPress={() => nav.goBack()} style={[s.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Ionicons name="chevron-back" size={22} color={colors.text} />
+        </TouchableOpacity>
+        <View style={[s.searchBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Ionicons name="search-outline" size={20} color={colors.textMuted} />
+          <TextInput
+            style={[s.input, { color: colors.text }]}
+            placeholder="Search tasks, habits, events, people..."
+            placeholderTextColor={colors.textMuted}
+            value={q}
+            onChangeText={setQ}
+            autoFocus
+            autoCapitalize="none"
+          />
+          {q.length > 0 && (
+            <TouchableOpacity onPress={() => setQ('')}>
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {/* Tabs */}
@@ -174,7 +179,9 @@ export default function SearchScreen() {
 }
 
 const s = StyleSheet.create({
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.xl, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: 14, marginBottom: spacing.md },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: spacing.md },
+  backBtn:   { width: 44, height: 44, borderRadius: radius.full, borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  searchBar: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.xl, borderWidth: 1, paddingHorizontal: spacing.md, paddingVertical: 14 },
   input:     { flex: 1, fontSize: font.md },
 
   tabScroll: { marginBottom: spacing.md, maxHeight: 44 },

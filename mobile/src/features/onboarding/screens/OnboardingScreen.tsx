@@ -34,17 +34,26 @@ export default function OnboardingScreen() {
   const refreshToken = useAuthStore((s) => s.refreshToken);
 
   const [step, setStep]             = useState(0);
-  const [goal, setGoal]             = useState('');
+  const [goals, setGoals]           = useState<string[]>([]);
   const [customGoal, setCustomGoal] = useState('');
   const [selected, setSelected]     = useState<string[]>([]);
   const [reminderHour, setReminderHour] = useState(9);
   const slideAnim = useRef(new Animated.Value(0)).current;
 
-  const templates = goal && TASK_TEMPLATES[goal] ? TASK_TEMPLATES[goal] : TASK_TEMPLATES['fitness'];
+  const primaryGoal = goals[0] || 'fitness';
+  const templates = TASK_TEMPLATES[primaryGoal] ?? TASK_TEMPLATES['fitness'];
+
+  const toggleGoal = (key: string) => {
+    setGoals(prev =>
+      prev.includes(key)
+        ? prev.filter(g => g !== key)
+        : prev.length < 2 ? [...prev, key] : prev
+    );
+  };
 
   const { mutate: onboard, isPending } = useMutation({
     mutationFn: () => authApi.onboard({
-      goal: goal === 'other' ? customGoal : goal,
+      goal: goals.includes('other') ? customGoal : goals.join(', '),
       starter_task_titles: selected,
       reminder_hour: reminderHour,
     }),
@@ -94,24 +103,30 @@ export default function OnboardingScreen() {
           <View style={[s.slide, { width: W }]}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.slideScroll}>
               <Text style={[s.heading, { color: colors.text }]}>What's your main goal?</Text>
-              <Text style={[s.sub, { color: colors.textMuted }]}>We'll personalise your experience around it.</Text>
+              <Text style={[s.sub, { color: colors.textMuted }]}>Pick 1 or 2 goals. ({goals.length}/2)</Text>
               <View style={s.goalGrid}>
-                {GOALS.map(g => (
-                  <TouchableOpacity
-                    key={g.key}
-                    style={[s.goalCard, {
-                      backgroundColor: goal === g.key ? g.color + '20' : colors.card,
-                      borderColor: goal === g.key ? g.color : colors.border,
-                    }]}
-                    onPress={() => setGoal(g.key)}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name={g.icon as any} size={28} color={goal === g.key ? g.color : colors.textMuted} />
-                    <Text style={[s.goalLabel, { color: goal === g.key ? g.color : colors.textSub }]}>{g.label}</Text>
-                  </TouchableOpacity>
-                ))}
+                {GOALS.map(g => {
+                  const isSelected = goals.includes(g.key);
+                  const isDisabled = !isSelected && goals.length >= 2;
+                  return (
+                    <TouchableOpacity
+                      key={g.key}
+                      style={[s.goalCard, {
+                        backgroundColor: isSelected ? g.color + '20' : colors.card,
+                        borderColor: isSelected ? g.color : colors.border,
+                        opacity: isDisabled ? 0.4 : 1,
+                      }]}
+                      onPress={() => toggleGoal(g.key)}
+                      activeOpacity={0.8}
+                      disabled={isDisabled}
+                    >
+                      <Ionicons name={g.icon as any} size={28} color={isSelected ? g.color : colors.textMuted} />
+                      <Text style={[s.goalLabel, { color: isSelected ? g.color : colors.textSub }]}>{g.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-              {goal === 'other' && (
+              {goals.includes('other') && (
                 <TextInput
                   style={[s.customInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                   placeholder="Describe your goal..."
@@ -121,9 +136,9 @@ export default function OnboardingScreen() {
                 />
               )}
               <TouchableOpacity
-                style={[s.nextBtn, { backgroundColor: colors.primary, opacity: !goal ? 0.4 : 1 }]}
+                style={[s.nextBtn, { backgroundColor: colors.primary, opacity: goals.length === 0 ? 0.4 : 1 }]}
                 onPress={goNext}
-                disabled={!goal}
+                disabled={goals.length === 0}
               >
                 <Text style={s.nextTxt}>Continue</Text>
                 <Ionicons name="arrow-forward" size={18} color="#fff" />
@@ -136,8 +151,8 @@ export default function OnboardingScreen() {
             <TouchableOpacity style={s.backBtn} onPress={goPrev}>
               <Ionicons name="arrow-back" size={20} color={colors.textSub} />
             </TouchableOpacity>
-            <Text style={[s.heading, { color: colors.text }]}>Pick 3 starter tasks</Text>
-            <Text style={[s.sub, { color: colors.textMuted }]}>These will be added to your daily list. ({selected.length}/3)</Text>
+            <Text style={[s.heading, { color: colors.text }]}>Pick your starter tasks</Text>
+            <Text style={[s.sub, { color: colors.textMuted }]}>Pick 1–3 tasks for your daily list. ({selected.length}/3)</Text>
             <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
               {templates.map((t: any) => {
                 const isSelected = selected.includes(t.title);
@@ -176,7 +191,7 @@ export default function OnboardingScreen() {
               })}
             </ScrollView>
             <TouchableOpacity
-              style={[s.nextBtn, { backgroundColor: colors.primary, opacity: selected.length === 0 ? 0.4 : 1, marginTop: spacing.md }]}
+              style={[s.nextBtn, { backgroundColor: colors.primary, marginTop: spacing.md, opacity: selected.length === 0 ? 0.4 : 1 }]}
               onPress={goNext}
               disabled={selected.length === 0}
             >
@@ -200,7 +215,7 @@ export default function OnboardingScreen() {
                 <Text style={[s.clockTime, { color: colors.primary }]}>{fmtHour(reminderHour)}</Text>
               </View>
 
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.hourScroll} contentContainerStyle={s.hourRow}>
+              <View style={s.hourGrid}>
                 {HOURS.map(h => (
                   <TouchableOpacity
                     key={h}
@@ -208,14 +223,14 @@ export default function OnboardingScreen() {
                       backgroundColor: reminderHour === h ? colors.primary : colors.surface,
                       borderColor: reminderHour === h ? colors.primary : colors.border,
                     }]}
-                    onPress={() => setReminderHour(h)}
+                    onPress={() => { setReminderHour(h); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); }}
                   >
                     <Text style={[s.hourTxt, { color: reminderHour === h ? '#fff' : colors.textMuted }]}>
                       {fmtHour(h)}
                     </Text>
                   </TouchableOpacity>
                 ))}
-              </ScrollView>
+              </View>
 
               <TouchableOpacity
                 style={[s.nextBtn, { overflow: 'hidden', opacity: isPending ? 0.6 : 1 }]}
@@ -271,9 +286,8 @@ const s = StyleSheet.create({
   clockCard: { borderRadius: radius.xxl, padding: spacing.xl, alignItems: 'center', gap: 8, marginBottom: spacing.lg, borderWidth: 1, overflow: 'hidden' },
   clockTime: { fontSize: 40, fontWeight: '900', letterSpacing: -1 },
 
-  hourScroll: { marginBottom: spacing.xl, maxHeight: 50 },
-  hourRow:    { gap: 8, paddingHorizontal: 4 },
-  hourChip:   { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.full, borderWidth: 1 },
+  hourGrid:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: spacing.xl },
+  hourChip:   { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.full, borderWidth: 1 },
   hourTxt:    { fontSize: font.xs, fontWeight: '700' },
 
   nextBtn: {

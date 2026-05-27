@@ -12,16 +12,42 @@ import { font, spacing, radius, gradients, shadow } from '../../constants/theme'
 
 type DayBar = { label: string; count: number };
 
-export default function ProgressTab({ dashboard, isLoading }: any) {
+type DashboardStats = {
+  stats?: {
+    level?: number;
+    total_xp?: number;
+    [key: string]: any;
+  };
+  weekly_completions?: DayBar[];
+  [key: string]: any;
+};
+
+interface ProgressTabProps {
+  dashboard?: DashboardStats;
+  isLoading: boolean;
+  error?: Error;
+}
+
+export default function ProgressTab({ dashboard, isLoading, error }: ProgressTabProps) {
   const { colors } = useTheme();
   const { data: trendData } = useWeeklyTrend(12);
   const heatmapWeeks = useMemo(() => buildHeatmapWeeks(trendData), [trendData]);
 
   if (isLoading) {
     return (
-      <View style={styles.loadingContainer}>
+      <View style={styles.loadingContainer} accessibilityLabel="Loading progress">
         <Ionicons name="hourglass-outline" size={48} color={colors.textDim} />
         <Text style={[styles.loadingText, { color: colors.textMuted }]}>Loading progress...</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.errorContainer} accessibilityLabel="Error loading progress">
+        <Ionicons name="warning-outline" size={48} color={colors.error} />
+        <Text style={[styles.errorText, { color: colors.error }]}>Failed to load progress</Text>
+        <Text style={[styles.errorSubtext, { color: colors.textMuted }]}>Please try again later</Text>
       </View>
     );
   }
@@ -29,21 +55,24 @@ export default function ProgressTab({ dashboard, isLoading }: any) {
   const stats = dashboard?.stats || {};
   const level = stats.level || 1;
   const totalXP = stats.total_xp || 0;
-  const nextLevelXP = level * 1000;
-  const xpInLevel = totalXP % nextLevelXP;
-  const progress = (xpInLevel / nextLevelXP) * 100;
   
-  const weeklyCompletions: DayBar[] = dashboard?.weekly_completions || [
-    { label: 'Mon', count: 3 },
-    { label: 'Tue', count: 5 },
-    { label: 'Wed', count: 2 },
-    { label: 'Thu', count: 4 },
-    { label: 'Fri', count: 6 },
-    { label: 'Sat', count: 1 },
-    { label: 'Sun', count: 4 },
-  ];
+  // Improved XP calculation: each level requires 1000 XP, but XP accumulates across levels
+  const baseXPForLevel = (level - 1) * 1000;
+  const xpInLevel = totalXP - baseXPForLevel;
+  const nextLevelXP = 1000; // Each level requires 1000 XP
+  const progress = Math.min((xpInLevel / nextLevelXP) * 100, 100);
+  const xpNeeded = Math.max(nextLevelXP - xpInLevel, 0);
+  
+  const weeklyCompletions: DayBar[] = useMemo(() => {
+    if (dashboard?.weekly_completions?.length) {
+      return dashboard.weekly_completions;
+    }
+    // Generate empty week data
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return days.map(label => ({ label, count: 0 }));
+  }, [dashboard?.weekly_completions]);
 
-  const milestones = [
+  const milestones = useMemo(() => [
     { name: 'First Steps', target: 10, current: totalXP, unlocked: totalXP >= 10, icon: 'footsteps', color: colors.green },
     { name: 'Momentum', target: 100, current: totalXP, unlocked: totalXP >= 100, icon: 'rocket', color: colors.blue },
     { name: 'Dedicated', target: 500, current: totalXP, unlocked: totalXP >= 500, icon: 'flame', color: colors.primary },
@@ -51,9 +80,12 @@ export default function ProgressTab({ dashboard, isLoading }: any) {
     { name: 'Elite', target: 5000, current: totalXP, unlocked: totalXP >= 5000, icon: 'star', color: colors.yellow },
     { name: 'Master', target: 10000, current: totalXP, unlocked: totalXP >= 10000, icon: 'trophy', color: colors.yellow },
     { name: 'Legend', target: 50000, current: totalXP, unlocked: totalXP >= 50000, icon: 'diamond', color: colors.purple },
-  ];
+  ], [totalXP, colors]);
 
-  const maxCompletions = Math.max(...weeklyCompletions.map((w: DayBar) => w.count), 1);
+  const maxCompletions = useMemo(() => {
+    const counts = weeklyCompletions.map((w: DayBar) => w.count);
+    return Math.max(...counts, 1);
+  }, [weeklyCompletions]);
 
   return (
     <ScrollView 
@@ -62,9 +94,12 @@ export default function ProgressTab({ dashboard, isLoading }: any) {
       contentContainerStyle={styles.content}
     >
       {/* XP Progress */}
-      <Card padding="lg" shadow="md" gradient={[colors.yellow + '15', colors.yellow + '05']} borderColor={colors.yellow + '30'}>
+      <Card padding="lg" shadow="md" gradient={[colors.yellow + '15', colors.yellow + '05']} borderColor={colors.yellow + '30'}
+        accessibilityLabel="XP Progress"
+        accessibilityHint={`Level ${level} to ${level + 1}, ${Math.round(progress)}% complete`}
+      >
         <View style={styles.sectionHeader}>
-          <View style={[styles.sectionIcon, { backgroundColor: colors.yellow + '18' }]}>
+          <View style={[styles.sectionIcon, { backgroundColor: colors.yellow + '18' }]} accessibilityElementsHidden>
             <Ionicons name="flash" size={18} color={colors.yellow} />
           </View>
           <View style={styles.sectionTitleContainer}>
@@ -87,7 +122,7 @@ export default function ProgressTab({ dashboard, isLoading }: any) {
             </View>
             <View style={styles.xpRow}>
               <Text style={[styles.xpLabel, { color: colors.textMuted }]}>Needed</Text>
-              <Text style={[styles.xpNumber, { color: colors.textSub }]}>{nextLevelXP - xpInLevel}</Text>
+              <Text style={[styles.xpNumber, { color: colors.textSub }]}>{xpNeeded}</Text>
             </View>
             <View style={styles.xpRow}>
               <Text style={[styles.xpLabel, { color: colors.textMuted }]}>Total</Text>
@@ -96,12 +131,17 @@ export default function ProgressTab({ dashboard, isLoading }: any) {
           </View>
         </View>
 
-        <View style={[styles.progressTrack, { backgroundColor: colors.surface }]}>
+        <View style={[styles.progressTrack, { backgroundColor: colors.surface }]} accessibilityRole="progressbar" accessibilityValue={{
+          min: 0,
+          max: 100,
+          now: Math.round(progress),
+          text: `${Math.round(progress)}% complete`
+        }}>
           <LinearGradient 
             colors={gradients.xp}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
-            style={[styles.progressFill, { width: `${progress}%` }]}
+            style={[styles.progressFill, { width: `${Math.min(progress, 100)}%` }]}
           >
             <View style={styles.progressShine} />
           </LinearGradient>
@@ -110,9 +150,9 @@ export default function ProgressTab({ dashboard, isLoading }: any) {
       </Card>
 
       {/* Weekly Completions Chart */}
-      <Card padding="lg" shadow="sm">
+      <Card padding="lg" shadow="sm" accessibilityLabel="Weekly Activity Chart">
         <View style={styles.sectionHeader}>
-          <View style={[styles.sectionIcon, { backgroundColor: colors.blue + '18' }]}>
+          <View style={[styles.sectionIcon, { backgroundColor: colors.blue + '18' }]} accessibilityElementsHidden>
             <Ionicons name="bar-chart" size={18} color={colors.blue} />
           </View>
           <View style={styles.sectionTitleContainer}>
@@ -130,6 +170,8 @@ export default function ProgressTab({ dashboard, isLoading }: any) {
                 key={index}
                 style={styles.barWrapper}
                 activeOpacity={0.7}
+                accessibilityLabel={`${day.label}: ${day.count} tasks completed`}
+                accessibilityRole="button"
                 onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})}
               >
                 <View style={styles.barContainer}>
@@ -150,9 +192,11 @@ export default function ProgressTab({ dashboard, isLoading }: any) {
         </View>
       </Card>
 
-      <Card padding="lg" shadow="md" gradient={[colors.green + '10', colors.primary + '06']} borderColor={colors.border}>
+      <Card padding="lg" shadow="md" gradient={[colors.green + '10', colors.primary + '06']} borderColor={colors.border}
+        accessibilityLabel="Consistency Heatmap"
+      >
         <View style={styles.sectionHeader}>
-          <View style={[styles.sectionIcon, { backgroundColor: colors.primary + '18' }]}>
+          <View style={[styles.sectionIcon, { backgroundColor: colors.primary + '18' }]} accessibilityElementsHidden>
             <Ionicons name="git-commit-outline" size={18} color={colors.primary} />
           </View>
           <View style={styles.sectionTitleContainer}>
@@ -164,9 +208,9 @@ export default function ProgressTab({ dashboard, isLoading }: any) {
       </Card>
 
       {/* Milestones */}
-      <Card padding="lg" shadow="sm">
+      <Card padding="lg" shadow="sm" accessibilityLabel="Milestones">
         <View style={styles.sectionHeader}>
-          <View style={[styles.sectionIcon, { backgroundColor: colors.purple + '18' }]}>
+          <View style={[styles.sectionIcon, { backgroundColor: colors.purple + '18' }]} accessibilityElementsHidden>
             <Ionicons name="ribbon" size={18} color={colors.purple} />
           </View>
           <View style={styles.sectionTitleContainer}>
@@ -189,6 +233,8 @@ export default function ProgressTab({ dashboard, isLoading }: any) {
                   opacity: isUnlocked ? 1 : 0.6,
                 }]}
                 activeOpacity={0.7}
+                accessibilityLabel={`${milestone.name} milestone: ${isUnlocked ? 'unlocked' : 'locked'}`}
+                accessibilityRole="button"
                 onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})}
               >
                 <View style={[styles.milestoneIcon, { 
@@ -246,6 +292,22 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: font.md,
     fontWeight: '600',
+  },
+  errorContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    padding: spacing.xl,
+  },
+  errorText: {
+    fontSize: font.lg,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  errorSubtext: {
+    fontSize: font.sm,
+    textAlign: 'center',
   },
 
   // Section Header

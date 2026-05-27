@@ -8,7 +8,7 @@ from app.schemas.schemas import (
 )
 from app.services import auth_service
 from app.utils.deps import get_current_user
-from app.models.models import User, FCMToken, Streak, TaskCompletion
+from app.models.models import User, FCMToken, Streak, TaskCompletion, UserProfile as UserProfileModel
 
 router = APIRouter()
 
@@ -34,9 +34,22 @@ def logout(data: RefreshRequest, user: User = Depends(get_current_user), db: Ses
     return {"status": "logged_out"}
 
 
-@router.get("/me", response_model=UserProfile)
-def me(user: User = Depends(get_current_user)):
-    return user
+@router.get("/me")
+def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    profile = db.query(UserProfileModel).filter(UserProfileModel.user_id == user.id).first()
+    return {
+        "id": user.id,
+        "email": user.email,
+        "name": user.name,
+        "timezone": user.timezone,
+        "is_onboarded": user.is_onboarded,
+        "email_verified": user.email_verified,
+        "created_at": user.created_at,
+        "goals": profile.goals if profile else [],
+        "reminder_hour": profile.reminder_hour if profile else 9,
+        "avatar_url": profile.avatar_url if profile else None,
+        "bio": profile.bio if profile else None,
+    }
 
 
 @router.post("/fcm-token")
@@ -65,11 +78,20 @@ def onboard(
 ):
     from app.models.models import Task
     from app.services.ai_service import _detect_sensor_type_from_title, _detect_target_from_title
-    # Save goal
-    user.goal = data.goal
+
+    # Save goals + reminder_hour to UserProfile
+    profile = db.query(UserProfileModel).filter(UserProfileModel.user_id == user.id).first()
+    if not profile:
+        profile = UserProfileModel(user_id=user.id)
+        db.add(profile)
+    goals_list = [g.strip() for g in data.goal.split(",") if g.strip()]
+    profile.goals = goals_list
+    profile.reminder_hour = data.reminder_hour
+
     user.is_onboarded = True
+
     # Create starter tasks
-    for title in data.starter_task_titles[:5]:
+    for title in data.starter_task_titles[:3]:
         sensor = _detect_sensor_type_from_title(title)
         target = _detect_target_from_title(title)
         db.add(Task(
@@ -81,7 +103,7 @@ def onboard(
             target=target,
         ))
     db.commit()
-    return {"status": "onboarded", "goal": data.goal}
+    return {"status": "onboarded", "goals": goals_list}
 
 
 @router.get("/streak-recovery", response_model=StreakRecoveryStatus)

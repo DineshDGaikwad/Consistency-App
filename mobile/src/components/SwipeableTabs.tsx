@@ -35,11 +35,13 @@ export default function SwipeableTabs({ tabs, activeTab, onTabChange, children }
   const translateX = useRef(new Animated.Value(-currentIndex * SCREEN_WIDTH)).current;
   const tabScrollRef = useRef<ScrollView>(null);
   const isSwipingRef = useRef(false);
+  const currentIndexRef = useRef(currentIndex);
 
   // Update index when activeTab prop changes
   useEffect(() => {
     const newIndex = tabs.findIndex(t => t.key === activeTab);
     if (newIndex !== -1 && newIndex !== currentIndex) {
+      currentIndexRef.current = newIndex;
       goToTab(newIndex, false);
     }
   }, [activeTab]);
@@ -58,82 +60,56 @@ export default function SwipeableTabs({ tabs, activeTab, onTabChange, children }
         translateX.stopAnimation();
       },
       onPanResponderMove: (_, gestureState) => {
-        // Prevent over-scrolling at edges
-        let newValue = -currentIndex * SCREEN_WIDTH + gestureState.dx;
-        
-        // Add resistance at edges
-        if (currentIndex === 0 && gestureState.dx > 0) {
+        const idx = currentIndexRef.current;
+        let newValue = -idx * SCREEN_WIDTH + gestureState.dx;
+        if (idx === 0 && gestureState.dx > 0) {
           newValue = gestureState.dx * 0.3;
-        } else if (currentIndex === tabs.length - 1 && gestureState.dx < 0) {
-          newValue = -currentIndex * SCREEN_WIDTH + gestureState.dx * 0.3;
+        } else if (idx === tabs.length - 1 && gestureState.dx < 0) {
+          newValue = -idx * SCREEN_WIDTH + gestureState.dx * 0.3;
         }
-        
         translateX.setValue(newValue);
       },
       onPanResponderRelease: (_, gestureState) => {
         isSwipingRef.current = false;
+        const idx = currentIndexRef.current;
         const threshold = SCREEN_WIDTH * 0.25;
         const velocity = gestureState.vx;
-        let newIndex = currentIndex;
-
-        // Quick swipe detection
+        let newIndex = idx;
         if (Math.abs(velocity) > 0.8) {
-          if (velocity > 0 && currentIndex > 0) {
-            newIndex = currentIndex - 1;
-          } else if (velocity < 0 && currentIndex < tabs.length - 1) {
-            newIndex = currentIndex + 1;
-          }
+          if (velocity > 0 && idx > 0) newIndex = idx - 1;
+          else if (velocity < 0 && idx < tabs.length - 1) newIndex = idx + 1;
         } else {
-          // Slow swipe detection
-          if (gestureState.dx > threshold && currentIndex > 0) {
-            newIndex = currentIndex - 1;
-          } else if (gestureState.dx < -threshold && currentIndex < tabs.length - 1) {
-            newIndex = currentIndex + 1;
-          }
+          if (gestureState.dx > threshold && idx > 0) newIndex = idx - 1;
+          else if (gestureState.dx < -threshold && idx < tabs.length - 1) newIndex = idx + 1;
         }
-
         goToTab(newIndex, true);
       },
       onPanResponderTerminate: () => {
         isSwipingRef.current = false;
-        goToTab(currentIndex, true);
+        goToTab(currentIndexRef.current, true);
       },
       onPanResponderTerminationRequest: () => false,
     })
   ).current;
 
   const goToTab = (index: number, withHaptic = true) => {
-    if (index === currentIndex) {
-      // Snap back to current position
+    if (index === currentIndexRef.current) {
       Animated.spring(translateX, {
-        toValue: -currentIndex * SCREEN_WIDTH,
-        tension: 80,
-        friction: 14,
-        useNativeDriver: true,
+        toValue: -currentIndexRef.current * SCREEN_WIDTH,
+        tension: 80, friction: 14, useNativeDriver: true,
       }).start();
       return;
     }
-    
-    if (withHaptic) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    }
-    
+    if (withHaptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    currentIndexRef.current = index;
     setCurrentIndex(index);
     onTabChange(tabs[index].key);
-    
     Animated.spring(translateX, {
       toValue: -index * SCREEN_WIDTH,
-      tension: 80,
-      friction: 14,
-      useNativeDriver: true,
+      tension: 80, friction: 14, useNativeDriver: true,
     }).start();
-
-    // Scroll tab bar to center active tab
     if (tabScrollRef.current) {
-      tabScrollRef.current.scrollTo({
-        x: index * 100 - SCREEN_WIDTH / 2 + 50,
-        animated: true,
-      });
+      tabScrollRef.current.scrollTo({ x: index * 100 - SCREEN_WIDTH / 2 + 50, animated: true });
     }
   };
 

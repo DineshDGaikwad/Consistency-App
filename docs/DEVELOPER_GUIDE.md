@@ -604,6 +604,49 @@ eas submit --platform ios
 
 ---
 
+## API & Logic Fixes (May 2026)
+
+Full audit of every API endpoint and service. All issues found and fixed in one pass.
+
+### Backend API Bugs Fixed
+
+| File | Bug | Fix |
+|------|-----|-----|
+| `task_service.py` | `joinedload(Task.completions)` — `completions` relationship doesn't exist on `Task` model, would crash on any task list call | Removed the joinedload |
+| `task_service.py` | `total_streak_days` (new field) never incremented on task completion | Added `+= 1` on every successful completion |
+| `task_service.py` | `most_completions_week` personal record off-by-one — current completion not yet committed when counted | Added `+ 1` to the count |
+| `ai_service.py` | `compute_consistency_index` used `stats.total_completions` as the streak score signal instead of actual `Streak.current_streak` | Fixed to query `Streak` table directly |
+| `auth.py /me` | Returned raw `User` object but `UserProfile` schema expected `goal` field which was removed from `User` | Rewrote to join `UserProfile` and return full profile dict including `goals`, `reminder_hour`, `avatar_url`, `bio` |
+| `stats.py search` | `joinedload(User.stats)` and `joinedload(User.streak)` — neither relationship exists on `User` model | Replaced with explicit per-user queries for `UserStats` and `Streak` |
+| `ai.py focus_end` | Bonus XP added to `stats.xp` but `stats.level` not recalculated — level would stay stale | Added `stats.level = max(1, stats.xp // 100)` after XP update |
+| `groups.py` | Imported `Group`, `GroupMember`, `GroupChallenge` from `app.models.social` (old deleted file) — would crash on any group endpoint | Fixed all imports to `app.models.models` |
+| `habits.py` | No duplicate-log-today guard — user could log the same habit multiple times per day, inflating streaks | Added 409 check: queries for existing log since `today_start` before inserting |
+
+### Onboarding Flow Fixes
+
+| Change | Detail |
+|--------|--------|
+| Goals changed to multi-select | Was single select — now supports 1 or 2 goals |
+| Goal min/max enforced | Min 1 required (Continue disabled until selected), max 2 (unselected cards dim at 40% opacity) |
+| Task selection min enforced | Was skippable — now requires min 1 task selected |
+| Task max stays at 3 | No change |
+| Time picker changed from horizontal scroll to wrap grid | All 24 hours visible at once, tap to select with haptic feedback |
+| `reminder_hour` now actually saved | Was collected but silently ignored — now stored in `user_profiles.reminder_hour` |
+| `goals` now stored as JSON array | `user_profiles.goals = ["fitness", "learning"]` instead of a plain string on `users.goal` |
+
+### Database Redesign Summary
+
+See [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md#database-schema-mysql--38-tables) for the full table list and change log.
+
+Key structural changes:
+- `goal TEXT` removed from `users` table
+- New `user_profiles` table added (1:1 with users)
+- `UserProfile` row created automatically on every `register` call alongside `Streak` and `UserStats`
+- `seed_users.py` updated to match new schema
+- All tables recreated from SQLAlchemy models (clean slate)
+
+---
+
 ## Troubleshooting
 
 ### Backend Won't Start

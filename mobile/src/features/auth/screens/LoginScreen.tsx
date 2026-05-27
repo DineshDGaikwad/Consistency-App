@@ -28,7 +28,8 @@ export default function LoginScreen() {
       setAuth({ user: res.data.user, token: res.data.access_token, refresh_token: res.data.refresh_token });
     } catch (e: any) {
       if (e?.response?.data?.detail) {
-        setError(e.response.data.detail);
+        const detail = e.response.data.detail;
+        setError(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map((d: any) => d.msg).join(', ') : 'Login failed.');
       } else if (e?.code === 'ECONNREFUSED' || e?.message?.includes('Network')) {
         setError('Cannot reach server. Check your WiFi and API URL.');
       } else {

@@ -25,7 +25,7 @@ export default function InsightsScreen() {
   const { colors, isDark } = useTheme();
   const [activeTab, setActiveTab] = useState<TabType>('overview');
 
-  const { data: dashboard, isLoading } = useQuery({
+  const { data: dashboard, isLoading, error } = useQuery({
     queryKey: ['dashboard'],
     queryFn: statsApi.getDashboard,
   });
@@ -51,10 +51,10 @@ export default function InsightsScreen() {
         activeTab={activeTab}
         onTabChange={(key) => setActiveTab(key as TabType)}
       >
-        <OverviewTab dashboard={dashboard} isLoading={isLoading} />
-        <ProgressTab dashboard={dashboard} isLoading={isLoading} />
-        <ActivityTab dashboard={dashboard} isLoading={isLoading} />
-        <RecordsTab dashboard={dashboard} isLoading={isLoading} />
+        <OverviewTab dashboard={dashboard} isLoading={isLoading} error={error} />
+        <ProgressTab dashboard={dashboard} isLoading={isLoading} error={error} />
+        <ActivityTab dashboard={dashboard} isLoading={isLoading} error={error} />
+        <RecordsTab dashboard={dashboard} isLoading={isLoading} error={error} />
       </SwipeableTabs>
     </SafeAreaView>
   );

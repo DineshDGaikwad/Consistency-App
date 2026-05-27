@@ -146,23 +146,73 @@ Data Layer
 └── API Client     (Axios + JWT interceptor)
 ```
 
-### Database Schema (MySQL — 13 Tables)
+### Database Schema (MySQL — 38 Tables)
+
+> **Last redesigned:** May 2026 — full schema audit and rebuild for production quality.
+
+#### Core Changes from v1 Schema
+
+| Change | Reason |
+|--------|--------|
+| Removed `goal` from `users` table | Goal is profile data, not auth data — moved to `user_profiles` |
+| Added `user_profiles` table | Holds `avatar_url`, `bio`, `date_of_birth`, `goals` (JSON array), `reminder_hour` |
+| `goals` stored as JSON array | Supports multi-goal selection (up to 2) from onboarding |
+| `reminder_hour` stored in `user_profiles` | Onboarding reminder preference now actually persisted |
+| Added `UniqueConstraint` on `follows(follower_id, following_id)` | Prevents duplicate follows |
+| Added `UniqueConstraint` on `rivals(challenger_id, rival_id)` | Prevents duplicate rivals |
+| Added `UniqueConstraint` on `group_members(group_id, user_id)` | Prevents duplicate group membership |
+| Added `UniqueConstraint` on `message_reactions(message_id, user_id, emoji)` | Prevents same emoji reaction twice |
+| Added `UniqueConstraint` on `event_participants(event_id, user_id)` | Prevents joining same event twice |
+| Added `is_deleted` to `messages` and `group_messages` | Soft delete support |
+| `Payment.amount` changed from `Float` to `Numeric(10,2)` | Float causes money precision loss |
+| `Professional.hourly_rate` changed from `Float` to `Numeric(10,2)` | Same reason |
+| Added `total_streak_days` to `streaks` | Lifetime streak day counter |
+| Added `updated_at` to `streaks` | Track when streak was last modified |
+| Added `badges` (JSON) and `created_at` to `user_stats` | Badge tracking and audit trail |
+| Removed `task_schedules` table | Orphaned — never used anywhere in codebase |
+
+#### Full Table List
 
 | Table | Purpose |
 |-------|---------|
-| users | User accounts |
+| users | Auth — email, password, flags |
+| user_profiles | Profile — goals, avatar, bio, reminder_hour |
+| refresh_tokens | JWT refresh token store |
 | tasks | Task definitions |
-| task_schedules | Recurring schedule rules |
-| task_completions | Completion history |
-| streaks | Streak tracking per task |
-| user_stats | XP, level, aggregate stats |
-| activity_logs | All user actions for AI |
-| connections | Friend system (pending/accepted/blocked) |
+| task_completions | Completion history with idempotency |
+| task_skips | Nightly-detected skips for AI scoring |
+| task_reminders | Per-task reminder schedule |
+| streaks | Streak tracking with recovery window |
+| user_stats | XP, level, coins, consistency, badges |
+| behavior_scores | AI-computed per-task behavior metrics |
+| consistency_snapshots | Daily CI score history |
+| personal_records | Fastest completion, most completions/week |
+| weekly_analytics | Pre-aggregated weekly stats (Celery) |
+| habits | Habit definitions |
+| habit_logs | Daily habit log entries |
+| habit_streaks | Per-habit streak tracking |
+| mood_logs | Mood + energy logs per task |
+| follows | Follow graph with unique constraint |
+| messages | DM messages with soft delete |
+| rivals | Rival pairs with unique constraint |
 | groups | Community groups |
-| group_members | Group membership with roles |
+| group_members | Membership with unique constraint |
 | group_challenges | Time-bound group challenges |
-| challenge_participants | Challenge progress tracking |
-| activity_feed | Social feed events |
+| group_challenge_progress | Per-user challenge progress |
+| group_messages | Group chat with soft delete |
+| message_reactions | Emoji reactions with unique constraint |
+| events | Platform-wide events |
+| event_participants | Event joins with unique constraint |
+| xp_multiplier_windows | Active XP boost windows |
+| professionals | Professional profiles |
+| consultations | Booked consultations |
+| subscriptions | Plan + status per user |
+| payments | Payment records (Numeric precision) |
+| fcm_tokens | Push notification device tokens |
+| activity_logs | All user actions for AI engine |
+| sync_queue | Offline sync pending actions |
+| admin_users | Admin panel accounts |
+| audit_logs | Admin action audit trail |
 
 ---
 

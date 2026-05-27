@@ -7,13 +7,13 @@ import os
 sys.path.append(os.path.dirname(__file__))
 
 from app.db.session import SessionLocal
-from app.models.models import User, Streak, UserStats
+from app.models.models import User, Streak, UserStats, UserProfile
 from app.core.security import hash_password
 
 TEST_USERS = [
-    {"email": "alice@test.com",   "password": "password123", "name": "Alice",   "goal": "Build daily workout habit"},
-    {"email": "bob@test.com",     "password": "password123", "name": "Bob",     "goal": "Read 30 minutes every day"},
-    {"email": "charlie@test.com", "password": "password123", "name": "Charlie", "goal": "Learn a new skill weekly"},
+    {"email": "alice@test.com",   "password": "password1", "name": "Alice"},
+    {"email": "bob@test.com",     "password": "password1", "name": "Bob"},
+    {"email": "charlie@test.com", "password": "password1", "name": "Charlie"},
 ]
 
 def seed():
@@ -27,12 +27,12 @@ def seed():
                 email=u["email"],
                 password_hash=hash_password(u["password"]),
                 name=u["name"],
-                goal=u["goal"],
             )
             db.add(user)
             db.flush()
             db.add(Streak(user_id=user.id))
             db.add(UserStats(user_id=user.id))
+            db.add(UserProfile(user_id=user.id))
             db.commit()
             print(f"  created {u['email']}")
     finally:

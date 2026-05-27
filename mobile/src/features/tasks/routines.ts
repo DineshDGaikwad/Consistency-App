@@ -6,6 +6,7 @@ export interface RoutineBundle {
   subtitle: string;
   icon: string;
   accent: string;
+  goals: string[];   // which goal keys this bundle is relevant for
   tasks: TaskCreate[];
 }
 
@@ -16,6 +17,7 @@ export const ROUTINE_BUNDLES: RoutineBundle[] = [
     subtitle: 'Movement, hydration, and one clean focus block before noise wins.',
     icon: 'sunny-outline',
     accent: '#52B6FF',
+    goals: ['fitness', 'productivity', 'mindfulness', 'other'],
     tasks: [
       {
         title: 'Morning walk reset',
@@ -52,6 +54,7 @@ export const ROUTINE_BUNDLES: RoutineBundle[] = [
     subtitle: 'Built for makers, founders, and exam weeks that need deliberate output.',
     icon: 'flash-outline',
     accent: '#7C5CFF',
+    goals: ['productivity', 'learning', 'other'],
     tasks: [
       {
         title: 'Primary focus sprint',
@@ -78,6 +81,7 @@ export const ROUTINE_BUNDLES: RoutineBundle[] = [
     subtitle: 'Keep the physical environment from becoming background stress.',
     icon: 'home-outline',
     accent: '#2EE59D',
+    goals: ['productivity', 'mindfulness', 'other'],
     tasks: [
       {
         title: '10 minute kitchen reset',
@@ -105,6 +109,7 @@ export const ROUTINE_BUNDLES: RoutineBundle[] = [
     subtitle: 'Review, plan, and clean up so the next week starts on offense.',
     icon: 'calendar-outline',
     accent: '#FFC14D',
+    goals: ['productivity', 'learning', 'fitness', 'diet', 'mindfulness', 'other'],
     tasks: [
       {
         title: 'Weekly scorecard review',
@@ -130,6 +135,7 @@ export const ROUTINE_BUNDLES: RoutineBundle[] = [
     subtitle: 'A low-friction restart bundle for days when momentum slipped.',
     icon: 'refresh-outline',
     accent: '#FF5C9A',
+    goals: ['fitness', 'productivity', 'learning', 'mindfulness', 'diet', 'other'],
     tasks: [
       {
         title: '5 minute reset walk',
@@ -163,6 +169,16 @@ export const ROUTINE_BUNDLES: RoutineBundle[] = [
 
 export function getRoutineBundle(bundleId?: string | null) {
   return ROUTINE_BUNDLES.find((bundle) => bundle.id === bundleId) ?? null;
+}
+
+// Returns bundles relevant to the user's selected goals.
+// Falls back to all bundles if no goals set.
+export function getBundlesForGoals(goals: string[]): RoutineBundle[] {
+  if (!goals || goals.length === 0) return ROUTINE_BUNDLES;
+  const filtered = ROUTINE_BUNDLES.filter((b) =>
+    b.goals.some((g) => goals.includes(g))
+  );
+  return filtered.length > 0 ? filtered : ROUTINE_BUNDLES;
 }
 
 export function deriveProfileIdentity(tasks: Task[] = [], consistencyIndex = 0, streak = 0) {

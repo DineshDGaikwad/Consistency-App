@@ -5,3 +5,5 @@ import './src/services/backgroundSync';
 import App from './App';
 
 registerRootComponent(App);
+
+

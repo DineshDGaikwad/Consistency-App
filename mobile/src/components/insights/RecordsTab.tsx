@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,37 +7,75 @@ import { useTheme } from '../../store/ThemeContext';
 import Card from '../Card';
 import { font, spacing, radius, gradients, shadow } from '../../constants/theme';
 
-export default function RecordsTab({ dashboard, isLoading }: any) {
+type DashboardData = {
+  stats?: {
+    best_streak?: number;
+    total_xp?: number;
+    total_completions?: number;
+    perfect_days?: number;
+    current_streak?: number;
+    level?: number;
+    [key: string]: any;
+  };
+  habit_streaks?: Array<{
+    name: string;
+    streak: number;
+  }>;
+  xp_multiplier?: {
+    active: boolean;
+    next_window: string;
+  };
+  [key: string]: any;
+};
+
+interface RecordsTabProps {
+  dashboard?: DashboardData;
+  isLoading: boolean;
+  error?: Error;
+}
+
+export default function RecordsTab({ dashboard, isLoading, error }: RecordsTabProps) {
   const { colors } = useTheme();
 
   if (isLoading) {
     return (
-      <View style={styles.loadingContainer}>
+      <View style={styles.loadingContainer} accessibilityLabel="Loading records">
         <Ionicons name="hourglass-outline" size={48} color={colors.textDim} />
         <Text style={[styles.loadingText, { color: colors.textMuted }]}>Loading records...</Text>
       </View>
     );
   }
 
-  const stats = dashboard?.stats || {};
-  const badges = [
+  if (error) {
+    return (
+      <View style={styles.errorContainer} accessibilityLabel="Error loading records">
+        <Ionicons name="warning-outline" size={48} color={colors.error} />
+        <Text style={[styles.errorText, { color: colors.error }]}>Failed to load records</Text>
+        <Text style={[styles.errorSubtext, { color: colors.textMuted }]}>Please try again later</Text>
+      </View>
+    );
+  }
+
+  const stats = useMemo(() => dashboard?.stats || {}, [dashboard?.stats]);
+  
+  const badges = useMemo(() => [
     { name: 'First Win', icon: 'trophy', color: colors.yellow, unlocked: true },
     { name: '7-Day Streak', icon: 'flame', color: colors.primary, unlocked: (stats.current_streak || 0) >= 7 },
     { name: '30-Day Streak', icon: 'flash', color: colors.primary, unlocked: (stats.current_streak || 0) >= 30 },
     { name: 'Level 5', icon: 'star', color: colors.yellow, unlocked: (stats.level || 0) >= 5 },
     { name: 'Level 10', icon: 'star-half', color: colors.purple, unlocked: (stats.level || 0) >= 10 },
     { name: '1000 XP', icon: 'rocket', color: colors.blue, unlocked: (stats.total_xp || 0) >= 1000 },
-  ];
+  ], [stats, colors]);
   
-  const habitStreaks = dashboard?.habit_streaks || [];
-  const xpMultiplier = dashboard?.xp_multiplier || { active: false, next_window: '18:00' };
+  const habitStreaks = useMemo(() => dashboard?.habit_streaks || [], [dashboard?.habit_streaks]);
+  const xpMultiplier = useMemo(() => dashboard?.xp_multiplier || { active: false, next_window: '18:00' }, [dashboard?.xp_multiplier]);
 
-  const records = [
+  const records = useMemo(() => [
     { label: 'Best Streak', value: stats.best_streak || 0, unit: 'days', icon: 'flame', color: colors.primary },
     { label: 'Total XP', value: stats.total_xp || 0, unit: '', icon: 'flash', color: colors.yellow },
     { label: 'Completions', value: stats.total_completions || 0, unit: '', icon: 'checkmark-done', color: colors.green },
     { label: 'Perfect Days', value: stats.perfect_days || 0, unit: '', icon: 'star', color: colors.purple },
-  ];
+  ], [stats, colors]);
 
   return (
     <ScrollView 
@@ -46,7 +84,9 @@ export default function RecordsTab({ dashboard, isLoading }: any) {
       contentContainerStyle={styles.content}
     >
       {/* Personal Records */}
-      <Card padding="lg" shadow="md" gradient={[colors.yellow + '15', colors.yellow + '05']} borderColor={colors.yellow + '30'}>
+      <Card padding="lg" shadow="md" gradient={[colors.yellow + '15', colors.yellow + '05']} borderColor={colors.yellow + '30'}
+        accessibilityLabel="Personal Records"
+      >
         <View style={styles.sectionHeader}>
           <View style={[styles.sectionIcon, { backgroundColor: colors.yellow + '18' }]}>
             <Ionicons name="trophy" size={18} color={colors.yellow} />
@@ -66,6 +106,8 @@ export default function RecordsTab({ dashboard, isLoading }: any) {
                 borderColor: record.color + '30'
               }]}
               activeOpacity={0.7}
+              accessibilityLabel={`${record.label}: ${record.value}${record.unit}`}
+              accessibilityRole="button"
               onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})}
             >
               <View style={[styles.recordIcon, { backgroundColor: record.color + '20' }]}>
@@ -81,7 +123,9 @@ export default function RecordsTab({ dashboard, isLoading }: any) {
       </Card>
 
       {/* Badges */}
-      <Card padding="lg" shadow="sm">
+      <Card padding="lg" shadow="sm" accessibilityLabel="Badges Earned"
+        accessibilityHint={`${badges.filter(b => b.unlocked).length} of ${badges.length} unlocked`}
+      >
         <View style={styles.sectionHeader}>
           <View style={[styles.sectionIcon, { backgroundColor: colors.purple + '18' }]}>
             <Ionicons name="ribbon" size={18} color={colors.purple} />
@@ -104,6 +148,8 @@ export default function RecordsTab({ dashboard, isLoading }: any) {
                 opacity: badge.unlocked ? 1 : 0.5,
               }]}
               activeOpacity={0.7}
+              accessibilityLabel={`${badge.name} badge: ${badge.unlocked ? 'unlocked' : 'locked'}`}
+              accessibilityRole="button"
               onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})}
             >
               <View style={[styles.badgeIconWrap, {
@@ -125,7 +171,7 @@ export default function RecordsTab({ dashboard, isLoading }: any) {
 
       {/* Habit Streaks */}
       {habitStreaks.length > 0 && (
-        <Card padding="lg" shadow="sm">
+        <Card padding="lg" shadow="sm" accessibilityLabel="Habit Streaks">
           <View style={styles.sectionHeader}>
             <View style={[styles.sectionIcon, { backgroundColor: colors.green + '18' }]}>
               <Ionicons name="leaf" size={18} color={colors.green} />
@@ -159,6 +205,8 @@ export default function RecordsTab({ dashboard, isLoading }: any) {
         shadow="sm"
         gradient={xpMultiplier.active ? [colors.green + '15', colors.green + '05'] : [colors.surface, colors.surface]}
         borderColor={xpMultiplier.active ? colors.green + '30' : colors.border}
+        accessibilityLabel="XP Multiplier"
+        accessibilityHint={xpMultiplier.active ? 'Active now, 2x XP' : `Inactive, next window at ${xpMultiplier.next_window}`}
       >
         <View style={styles.sectionHeader}>
           <View style={[styles.sectionIcon, { 
@@ -224,6 +272,22 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: font.md,
     fontWeight: '600',
+  },
+  errorContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    padding: spacing.xl,
+  },
+  errorText: {
+    fontSize: font.lg,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  errorSubtext: {
+    fontSize: font.sm,
+    textAlign: 'center',
   },
 
   // Section Header

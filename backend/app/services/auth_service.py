@@ -2,7 +2,7 @@ import hashlib
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
-from app.models.models import User, Streak, UserStats, RefreshToken
+from app.models.models import User, Streak, UserStats, RefreshToken, UserProfile
 from app.schemas.schemas import UserCreate, UserLogin, Token, UserOut, TokenRefreshOut
 from app.core.security import (
     hash_password, verify_password,
@@ -29,6 +29,7 @@ def register(data: UserCreate, db: Session) -> Token:
     db.flush()
     db.add(Streak(user_id=user.id))
     db.add(UserStats(user_id=user.id))
+    db.add(UserProfile(user_id=user.id))
     db.commit()
     db.refresh(user)
 

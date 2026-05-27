@@ -200,10 +200,7 @@ def search(
         Event.is_active == True,
     ).limit(10).all()
 
-    users = db.query(User).options(
-        joinedload(User.stats),
-        joinedload(User.streak)
-    ).filter(
+    users = db.query(User).filter(
         User.name.ilike(f"%{q}%"),
         User.is_active == True,
         User.id != user.id,
@@ -211,13 +208,15 @@ def search(
 
     def to_public(u: User) -> PublicProfile:
         is_following = db.query(Follow).filter(Follow.follower_id == user.id, Follow.following_id == u.id).first() is not None
+        u_stats = db.query(UserStats).filter(UserStats.user_id == u.id).first()
+        u_streak = db.query(Streak).filter(Streak.user_id == u.id).first()
         return PublicProfile(
             id=u.id, name=u.name,
-            level=u.stats.level if u.stats else 1,
-            streak=u.streak.current_streak if u.streak else 0,
-            xp=u.stats.xp if u.stats else 0,
-            coins=u.stats.coins if u.stats else 0,
-            consistency_index=u.stats.consistency_index if u.stats else 0.0,
+            level=u_stats.level if u_stats else 1,
+            streak=u_streak.current_streak if u_streak else 0,
+            xp=u_stats.xp if u_stats else 0,
+            coins=u_stats.coins if u_stats else 0,
+            consistency_index=u_stats.consistency_index if u_stats else 0.0,
             is_following=is_following,
         )
 

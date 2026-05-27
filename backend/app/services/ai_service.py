@@ -58,10 +58,11 @@ def compute_consistency_index(user_id: int, db: Session) -> float:
         TaskCompletion.completed_at >= now - timedelta(hours=24)
     ).count() > 0 else 0.0
 
-    # Streak health from user_stats
-    stats = db.query(UserStats).filter(UserStats.user_id == user_id).first()
-    streak = stats.total_completions if stats else 0
-    streak_score = min(streak / 30.0, 1.0)
+    # Streak health from actual Streak table
+    from app.models.models import Streak as StreakModel
+    streak_row = db.query(StreakModel).filter(StreakModel.user_id == user_id).first()
+    current_streak = streak_row.current_streak if streak_row else 0
+    streak_score = min(current_streak / 30.0, 1.0)
 
     index = (rate_7d * 40) + (rate_30d * 30) + (streak_score * 20) + (recency * 10)
     return round(index, 2)
